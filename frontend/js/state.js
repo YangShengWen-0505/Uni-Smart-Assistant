@@ -69,6 +69,7 @@
     ui.planner.render();
     ui.overview.render();
     ui.timetable.render();
+    if (ui.gradebook) ui.gradebook.render();
   }
 
   var S = App.state = {

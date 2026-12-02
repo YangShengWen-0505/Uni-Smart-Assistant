@@ -23,6 +23,24 @@
     box.appendChild(el('div', { className: 'result ' + r.level, role: 'status' }, [
       iconEl(riskIcon[r.level] || 'info'), el('span', { text: r.message })
     ]));
+
+    // v1.24：無法及格時提供停修方向（只給建議，期限與規定以教務處為準）
+    var advice = RK.withdrawalAdvice(r.level);
+    if (advice) {
+      box.appendChild(el('div', { className: 'result failed', role: 'status' }, [iconEl('alert'), el('span', { text: advice })]));
+    }
+
+    // v1.24：A+（90 分）需要的分數；沒有輸入或格式錯誤時不顯示
+    if (r.level !== 'invalid' && r.level !== 'no_data') {
+      var t = RK.targetRequirement(g.items, 90);
+      if (t && !t.error) {
+        var txt, cls;
+        if (t.status === 'achieved') { txt = 'A+（90 分）：目前已達標。'; cls = 'achieved'; }
+        else if (t.status === 'needed') { txt = 'A+（90 分）：剩餘項目平均需要 ' + t.neededAvg + ' 分。'; cls = 'needed'; }
+        else { txt = 'A+（90 分）：即使剩餘項目都 100 分也無法達到。'; cls = 'impossible'; }
+        box.appendChild(el('div', { className: 'result ' + cls, role: 'status' }, [iconEl('info'), el('span', { text: txt })]));
+      }
+    }
   }
 
   /** 儲存成績並更新風險 */

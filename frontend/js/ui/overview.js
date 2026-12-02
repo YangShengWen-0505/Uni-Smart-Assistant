@@ -9,6 +9,50 @@
   var iconEl = App.dom.iconEl;
   var S = App.state;
   var AC = window.AnalysisCore;
+  var CC = window.CreditCore;
+  var CG = window.CourseGradeCore;
+  var GPA = window.GpaCore;
+  var HC = window.HealthCore;
+
+  /** 評語語氣對應到結果樣式 */
+  var TONE_CLASS = { ok: 'safe', attn: 'watch', danger: 'failed' };
+
+  /** 等第對照表（使用者設定過就用設定值，否則用示範值） */
+  function scaleOf() { return S.settings.gpaScale || GPA.DEFAULT_SCALE; }
+
+  /** v1.24：學期健康度（文字長條圖、平均分數評語、累計 GPA） */
+  function renderHealth(r) {
+    var box = document.getElementById('an-health');
+    if (!box || !HC || !CG) return;
+    var sc = scaleOf();
+    var sums = S.courses.map(function (c) {
+      var v = S.courseView(c);
+      return CG.summarize({ name: c.name, credits: v.credits, grades: c.grades }, sc);
+    });
+    var avg = HC.weightedAverage(sums.map(function (s) { return { credits: s.credits, currentAvg: s.currentAvg }; }));
+    box.textContent = '';
+
+    var cm = HC.commentFor(avg);
+    if (!cm) box.appendChild(el('div', { className: 'empty', text: '尚未輸入成績，無法給出評語。' }));
+    else box.appendChild(el('div', { className: 'result ' + TONE_CLASS[cm.tone], role: 'status' }, [
+      iconEl(cm.tone === 'ok' ? 'check' : 'alert'), el('span', { text: cm.text })
+    ]));
+
+    var grad = HC.graduationLine(r.total, S.settings.gradCredits || null);
+    if (grad) box.appendChild(el('div', { style: 'font-family:monospace;white-space:pre-wrap;margin-top:8px', text: '畢業進度 ' + grad.text }));
+    HC.categoryLines(r.byCategory, S.settings.categoryTargets || {}).forEach(function (ln) {
+      box.appendChild(el('div', { style: 'font-family:monospace;white-space:pre-wrap;margin-top:6px', text: ln.text }));
+    });
+
+    // 累計 GPA：只用已有最終成績（權重全部輸入）的課程
+    var finals = sums.filter(function (s) { return s.final != null; })
+      .map(function (s) { return { score: s.final, credits: s.credits }; });
+    var g = GPA.gpaOf(finals, sc);
+    var gpaText = g.gpa == null
+      ? '累計 GPA：尚無已完成的最終成績。'
+      : '累計 GPA（示範 4.3 制）：' + g.gpa + '（已計入 ' + g.count + ' 科）';
+    box.appendChild(el('p', { className: 'msg', text: gpaText }));
+  }
 
   function render() {
     var r = AC.analyze(S.courses, {
@@ -91,10 +135,30 @@
         warnBox.appendChild(el('div', { className: 'result watch', role: 'status' }, [iconEl('alert'), el('span', { text: m })]));
       });
     }
+
+    renderHealth(r);
   }
 
   function init() {
     document.getElementById('grad-form').addEventListener('submit', function (e) { e.preventDefault(); });
+
+    // v1.24：各類別目標學分（選填），用於學期健康度的「還差幾學分」
+    var tf = document.getElementById('an-target-form');
+    if (tf && CC) CC.DEFAULT_CATEGORIES.forEach(function (cat) {
+      var inp = el('input', { className: 'num', type: 'number', min: '1', max: '300', step: '1', 'aria-label': cat + ' 目標學分', placeholder: '未設定' });
+      var cur = (S.settings.categoryTargets || {})[cat];
+      if (cur) inp.value = String(cur);
+      inp.addEventListener('input', function () {
+        var t = S.settings.categoryTargets || {};
+        var v = Number(inp.value);
+        if (inp.value === '' || !isFinite(v) || v < 1) delete t[cat];
+        else t[cat] = v;
+        S.settings.categoryTargets = t;
+        S.saveSettings();
+        render();
+      });
+      tf.appendChild(el('label', {}, [el('span', { text: cat + '目標學分' }), inp]));
+    });
     var gradInput = document.getElementById('an-grad');
     gradInput.addEventListener('input', function (e) {
       var v = Number(e.target.value);

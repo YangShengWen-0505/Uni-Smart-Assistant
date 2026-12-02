@@ -10,7 +10,7 @@
   /** 各主頁的子頁：[key, 按鈕文字] */
   var SUBS = {
     courses: [['courses', '已選課程'], ['plan', '學期規劃']],
-    grades: [['risk', '及格風險'], ['target', '目標與方案']]
+    grades: [['risk', '及格風險'], ['target', '目標與方案'], ['gradebook', '各科成績']]
   };
   /** 每個主頁目前選到的子頁 */
   var subCurrent = { courses: 'courses', grades: 'risk' };

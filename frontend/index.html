@@ -124,6 +124,13 @@
     </div>
 
     <div class="card">
+      <h2>學期健康度</h2>
+      <p class="hint">依已輸入的成績與學分計算。類別目標學分（選填）用於顯示「還差幾學分」。</p>
+      <div id="an-health"></div>
+      <form class="row" id="an-target-form" autocomplete="off" style="margin-top:10px"></form>
+    </div>
+
+    <div class="card">
       <h2>每學期學分</h2>
       <p class="hint">下方每學期只加總已排入學期的課程；「未排入學期」的課仍計入總學分，會在最上方對帳列出。「尚未規劃」代表該學期還沒填課，不是沒有課。</p>
       <div id="an-terms"></div>
@@ -257,6 +264,71 @@
       <div id="t-result"></div>
     </div>
   </section>
+
+  <!-- ============ 各科成績、GPA 與棄保模擬（v1.24，第二、三階段） ============ -->
+  <section class="panel" id="panel-gradebook" data-group="grades" data-sub="gradebook">
+    <div class="card">
+      <h2>各科成績</h2>
+      <p class="hint">每門課可以有自己的成績項目；權重加總不可超過 100%。課程請先在「修課」新增。</p>
+      <form class="row" id="gb-form" autocomplete="off">
+        <label>課程<select id="gb-course"></select></label>
+        <label>及格線<input class="num" id="gb-pass" type="number" min="0" max="100" step="1"></label>
+      </form>
+      <div style="margin-top:12px;overflow-x:auto">
+        <table>
+          <thead><tr><th>項目</th><th class="num">權重 %</th><th class="num">分數（可留空）</th><th></th></tr></thead>
+          <tbody id="gb-rows"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" id="gb-add" type="button">＋ 新增項目</button>
+      </div>
+      <p class="msg" id="gb-msg" role="status"></p>
+      <div id="gb-course-result"></div>
+
+      <h3 class="card-title-sm" style="margin-top:14px">各科摘要</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>課程</th><th class="num">學分</th><th class="num">目前平均</th><th>狀態</th><th>等第</th><th class="num">積點</th></tr></thead>
+          <tbody id="gb-summary"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>GPA 與門檻</h2>
+      <p class="hint">示範用的 4.3 制對照表，各校規定不同，請以教務處公告為準。GPA 只計入權重全部輸入完成的課程。</p>
+      <form class="row" id="gpa-form" autocomplete="off">
+        <label>學期<select id="gpa-term"></select></label>
+        <label>GPA 門檻（示範）<input class="num" id="gpa-threshold" type="number" min="0" max="10" step="0.1"></label>
+      </form>
+      <div id="gpa-result" style="margin-top:8px"></div>
+
+      <h3 class="card-title-sm" style="margin-top:14px">等第對照表（可修改）</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>等第</th><th class="num">分數下限</th><th class="num">積點</th></tr></thead>
+          <tbody id="gpa-scale"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" id="gpa-reset" type="button">恢復示範對照表</button>
+      </div>
+      <p class="msg" id="gpa-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2>策略性棄保模擬</h2>
+      <p class="hint">假設某科當掉（不計學分、積點以 0 計入），試算對 GPA 的影響，並依保住順序排列。以已輸入成績的平均估算，不是最終成績。擋修關係目前沒有資料，無法判斷；二一、退學規定請以學校公告為準。</p>
+      <div id="sim-result"></div>
+      <div style="margin-top:10px;overflow-x:auto">
+        <table>
+          <thead><tr><th class="num">順序</th><th>課程</th><th class="num">學分</th><th class="num">目前估算</th><th>優先度</th><th class="num">當掉後 GPA</th><th class="num">GPA 下降</th></tr></thead>
+          <tbody id="sim-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </main>
 
 
@@ -270,6 +342,10 @@
 <script src="../core/lookup.js"></script>
 <script src="../core/targets.js"></script>
 <script src="../core/risk.js"></script>
+<script src="../core/gpa.js"></script>
+<script src="../core/courseGrades.js"></script>
+<script src="../core/strategy.js"></script>
+<script src="../core/health.js"></script>
 <script src="../core/catalog.js"></script>
 <script src="../core/planner.js"></script>
 <script src="../core/analysis.js"></script>
@@ -286,6 +362,7 @@
 <script src="js/ui/overview.js"></script>
 <script src="js/ui/planner.js"></script>
 <script src="js/ui/risk.js"></script>
+<script src="js/ui/gradebook.js"></script>
 <script src="js/ui/target.js"></script>
 <script src="js/ui/settings.js"></script>
 <script src="js/ui/onboarding.js"></script>

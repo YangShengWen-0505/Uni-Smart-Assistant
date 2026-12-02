@@ -1,6 +1,6 @@
 {
   "name": "campus-smart-assistant",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "private": true,
   "description": "大學生智慧管理助手：學分進度、及格風險、四年修課規劃（零外部套件）",
   "scripts": {

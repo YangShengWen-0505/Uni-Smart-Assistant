@@ -94,9 +94,33 @@
     return null;
   }
 
+  /** 無法及格時的停修建議（v1.24）：只給方向，不判斷學生是否符合停修條件，日期與規定以教務處為準 */
+  var WITHDRAW_ADVICE = '建議評估是否辦理期中停修（二退）。請以教務處公告的期限與規定為準。';
+
+  /** 風險等級為 failed（即使剩餘項目都 100 分仍無法及格）時回傳停修建議，其他等級回傳 null */
+  function withdrawalAdvice(level) {
+    return level === 'failed' ? WITHDRAW_ADVICE : null;
+  }
+
+  /**
+   * 要達到某個目標分數（例如 A+ 為 90 分），剩餘項目平均需要多少分（v1.24）。
+   * @returns {{status:'achieved'|'needed'|'impossible', earned?:number, neededAvg?:number}|{error:string}}
+   */
+  function targetRequirement(items, target) {
+    var err = GradeCore.validateGrades(items, target);
+    if (err) return { error: err };
+    var r = GradeCore.requiredScore(items, target);
+    var out = { status: r.status, earned: r.earned };
+    if (r.status === 'needed') out.neededAvg = r.neededAvg;
+    return out;
+  }
+
   var api = {
     assessRisk: assessRisk,
     validateThresholds: validateThresholds,
+    withdrawalAdvice: withdrawalAdvice,
+    targetRequirement: targetRequirement,
+    WITHDRAW_ADVICE: WITHDRAW_ADVICE,
     DEFAULT_THRESHOLDS: DEFAULT_THRESHOLDS
   };
 

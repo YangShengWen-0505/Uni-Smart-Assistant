@@ -16,6 +16,7 @@
   ui.timetable.init();
   ui.target.init();
   ui.risk.init();
+  ui.gradebook.init();
   ui.settings.init();
   ui.onboarding.init();
   ui.samples.init();

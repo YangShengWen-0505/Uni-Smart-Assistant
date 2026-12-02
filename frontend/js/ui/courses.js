@@ -24,6 +24,8 @@
     courses.forEach(function (c, i) {
       var delBtn = el('button', { className: 'btn danger small', type: 'button', text: '刪除' });
       delBtn.addEventListener('click', function () {
+        // 刪除無法復原，先確認（v1.28）
+        if (!confirm('確定要刪除「' + c.name + '」嗎？刪除後無法復原。')) return;
         S.courses.splice(i, 1);
         S.saveCourses();
         S.refreshCredits();

@@ -59,6 +59,21 @@
   .msg.err { color: var(--danger); }
   .total { font-size: 1.05rem; font-weight: 700; margin: 2px 0 12px; }
 
+  /* ---------- 進度列（文字長條圖，v1.28）：標籤在左、長條圖與說明在右，說明在長條圖下方換行 ---------- */
+  .tbars { display: grid; gap: 10px; margin-top: 12px; }
+  .tbar { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; font-size: .9rem; }
+  .tbar-label { color: var(--muted); font-size: .84rem; font-weight: 600; }
+  .tbar-bar { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--accent); letter-spacing: .02em; white-space: nowrap; overflow: hidden; }
+  .tbar-text { grid-column: 2; color: var(--text); font-size: .84rem; font-variant-numeric: tabular-nums; }
+  /* 不常用的設定收在展開區塊，減少卡片的視覺負擔 */
+  @media (min-width: 600px) {
+    .tbar { grid-template-columns: 4.5em 13em minmax(0, 1fr); }
+    .tbar-text { grid-column: auto; }
+  }
+  details.inline-details { margin-top: 12px; }
+  details.inline-details summary { margin-bottom: 0; }
+  details.inline-details form.row { margin-top: 10px; }
+
   /* ---------- 表單 ---------- */
   form.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   label { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: 4px; }

@@ -61,7 +61,7 @@
 <div class="content">
 <header>
   <h1>大學生智慧管理助手</h1>
-  <p class="sub">學分、課表、學期規劃與及格風險</p>
+  <p class="sub">學分進度、成績風險與學期規劃</p>
 </header>
 
 <main>
@@ -114,7 +114,10 @@
       <h2>學期健康度</h2>
       <p class="hint">依已輸入的成績與學分計算。類別目標學分（選填）用於顯示「還差幾學分」。</p>
       <div id="an-health"></div>
-      <form class="row" id="an-target-form" autocomplete="off" style="margin-top:10px"></form>
+      <details class="inline-details">
+        <summary>設定類別目標學分（選填）</summary>
+        <form class="row" id="an-target-form" autocomplete="off"></form>
+      </details>
     </div>
 
     <div class="card">

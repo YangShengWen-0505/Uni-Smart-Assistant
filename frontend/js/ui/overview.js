@@ -65,6 +65,15 @@
   /** 等第對照表（使用者設定過就用設定值，否則用示範值） */
   function scaleOf() { return S.settings.gpaScale || GPA.DEFAULT_SCALE; }
 
+  /** 一列進度：標籤、文字長條圖（■□）與百分比＋說明；長條圖的文字對螢幕閱讀器隱藏，百分比與說明仍可讀 */
+  function tbarRow(label, percent, detail) {
+    return el('div', { className: 'tbar' }, [
+      el('span', { className: 'tbar-label', text: label }),
+      el('span', { className: 'tbar-bar', 'aria-hidden': 'true', text: HC.barText(percent) }),
+      el('span', { className: 'tbar-text', text: percent + '%　' + detail })
+    ]);
+  }
+
   /** v1.24：學期健康度（文字長條圖、平均分數評語、累計 GPA） */
   function renderHealth(r) {
     var box = document.getElementById('an-health');
@@ -83,11 +92,13 @@
       iconEl(cm.tone === 'ok' ? 'check' : 'alert'), el('span', { text: cm.text })
     ]));
 
+    var bars = el('div', { className: 'tbars' });
     var grad = HC.graduationLine(r.total, S.settings.gradCredits || null);
-    if (grad) box.appendChild(el('div', { style: 'font-family:monospace;white-space:pre-wrap;margin-top:8px', text: '畢業進度 ' + grad.text }));
+    if (grad) bars.appendChild(tbarRow('畢業', grad.percent, grad.detail));
     HC.categoryLines(r.byCategory, S.settings.categoryTargets || {}).forEach(function (ln) {
-      box.appendChild(el('div', { style: 'font-family:monospace;white-space:pre-wrap;margin-top:6px', text: ln.text }));
+      bars.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
     });
+    if (bars.childNodes.length) box.appendChild(bars);
 
     // 累計 GPA：只用已有最終成績（權重全部輸入）的課程
     var finals = sums.filter(function (s) { return s.final != null; })

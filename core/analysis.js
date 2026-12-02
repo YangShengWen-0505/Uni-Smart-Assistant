@@ -95,6 +95,8 @@
       byCategory: summary.byCategory,
       unscheduledCredits: sum(unscheduled, function (x) { return x.credits; }),
       unscheduledCount: unscheduled.length,
+      // v1.22：「每學期」只加總已排入學期的課，這裡給頁面對帳用（已排入 + 未排入 = 總學分）
+      scheduledCredits: sum(terms, function (t) { return t.credits; }),
       terms: terms,
       termCount: terms.length,
       activeTermCount: activeTerms.length,

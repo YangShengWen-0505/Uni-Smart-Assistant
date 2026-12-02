@@ -50,12 +50,16 @@
     // 每學期
     var termsBox = document.getElementById('an-terms');
     termsBox.textContent = '';
-    var maxCredits = Math.max(1, r.terms.reduce(function (m, t) { return Math.max(m, t.credits, t.limit || 0); }, 0));
+    // 對帳：每學期加總只含已排入學期的課，未排入學期的學分另外列出，兩者加總等於總學分
+    var unplaced = r.total - r.scheduledCredits;
+    termsBox.appendChild(el('p', { className: 'msg', text: '已排入學期 ' + r.scheduledCredits + ' 學分 ＋ 未排入學期 ' + unplaced + ' 學分 ＝ 總學分 ' + r.total + ' 學分' }));
+    var maxCredits = Math.max(1, r.terms.reduce(function (m, t) { return Math.max(m, t.credits, t.limit || 0, t.minCredits || 0); }, 0));
     r.terms.forEach(function (t) {
       var tag;
-      if (t.count === 0) tag = el('span', { className: 'tag muted', text: '沒有課' });
+      // 「尚未規劃」是中性狀態，不是「沒有課」的警告；只有已填入課程的學期才判斷上限與下限
+      if (t.count === 0) tag = el('span', { className: 'tag muted', text: '尚未規劃' });
       else if (t.status === 'over') tag = el('span', { className: 'tag danger', text: '超過上限 ' + t.credits + '／' + t.limit });
-      else if (t.belowMin) tag = el('span', { className: 'tag attn', text: '低於下限 ' + t.minCredits });
+      else if (t.belowMin) tag = el('span', { className: 'tag attn', text: '目前未達下限 ' + t.minCredits });
       else tag = el('span', { className: 'tag ok', text: '正常' });
       termsBox.appendChild(el('div', { className: 'cat-row' }, [
         el('div', { className: 'cat-name', text: t.label }),

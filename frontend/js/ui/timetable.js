@@ -55,7 +55,7 @@
     var rest = document.getElementById('tt-unscheduled');
     rest.textContent = '';
     if (t.unscheduled.length) {
-      rest.appendChild(el('div', { className: 'hint', text: '沒有時段的課程（' + t.unscheduled.length + ' 門）' }));
+      rest.appendChild(el('div', { className: 'hint', text: '沒有時段的課程（' + t.unscheduled.length + ' 門）：請到「已選課程」的「時段」欄填入，例如 五 / 8,9 / T 404' }));
       var tags = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
       t.unscheduled.forEach(function (n) { tags.appendChild(el('span', { className: 'tag muted', text: n })); });
       rest.appendChild(tags);

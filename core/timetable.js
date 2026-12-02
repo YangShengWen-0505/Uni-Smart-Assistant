@@ -30,6 +30,34 @@
   }
 
   /**
+   * 使用者手動輸入的時段（v1.21，取代已移除的開課查詢自動帶入）。
+   * 格式與教務查詢相同：「星期 / 節次 / 教室」，教室可省略，例如 "五 / 8,9 / T 404"、"二 / 3"。
+   * 空白代表「沒有時段」（合法，課程仍保留在清單中，只是不排入課表）。
+   * @returns {{value:string, error:string}} value 為整理後的時段；error 有值時代表格式錯誤
+   */
+  function normalizeSchedule(input) {
+    var text = String(input == null ? '' : input).trim();
+    if (!text) return { value: '', error: '' };
+    var bad = { value: '', error: '時段格式：星期 / 節次 / 教室，例如 五 / 8,9 / T 404' };
+    var parts = text.split('/').map(function (s) { return s.trim(); });
+    if (parts.length < 2) return bad;
+    var day = parts[0];
+    if (DAYS.indexOf(day) === -1) return bad;
+    var tokens = parts[1].split(',').map(function (p) { return p.trim(); });
+    var periods = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var n = Number(tokens[i]);
+      if (!/^\d+$/.test(tokens[i]) || !Number.isInteger(n) || n < 1 || n > MAX_PERIOD) return bad;
+      if (periods.indexOf(n) === -1) periods.push(n);
+    }
+    if (periods.length === 0) return bad;
+    periods.sort(function (a, b) { return a - b; });
+    var room = parts.slice(2).join(' / ').trim();
+    var value = day + ' / ' + periods.join(',') + (room ? ' / ' + room : '');
+    return { value: value, error: '' };
+  }
+
+  /**
    * 依課程的 schedule 欄位排成課表。
    * @param {Array<{name:string, schedule?:string}>} courses
    * @returns {{
@@ -74,7 +102,7 @@
     };
   }
 
-  var api = { DAYS: DAYS, MAX_PERIOD: MAX_PERIOD, parseSchedule: parseSchedule, buildTimetable: buildTimetable };
+  var api = { DAYS: DAYS, MAX_PERIOD: MAX_PERIOD, parseSchedule: parseSchedule, normalizeSchedule: normalizeSchedule, buildTimetable: buildTimetable };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.TimetableCore = api;

@@ -69,6 +69,7 @@
   input:focus, select:focus { border-color: var(--accent); outline: none; }
   input.num { width: 100px; }
   input.name { width: 200px; }
+  input.sched { width: 180px; }
   input.score-input { width: 90px; }
   button { font: inherit; }
   button.btn {
@@ -175,6 +176,7 @@
     input.name { width: 100%; }
     form.row > label { width: 100%; }
     input.num { width: 100%; }
+    input.sched { width: 100%; }
     /* iOS Safari 在輸入框字級小於 16px 時會自動放大頁面，故手機上統一為 16px */
     input, select { font-size: 16px; }
   }

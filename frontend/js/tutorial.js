@@ -24,9 +24,9 @@
 
   var NAV = ['學分總覽', '修課', '成績', '設定', '教學與示範'];
   var NAV_DESC = [
-    '學分總覽：總學分、各類別學分與占比，以及每學期是否超過上限。',
+    '學分總覽：總學分、各類別學分與占比、每學期是否超過上限，以及學期健康度（平均分數評語與進度條）。',
     '修課：新增課程（可選年級與學期）、指定每門課的學期。',
-    '成績：輸入成績，算出剩下的項目需要的分數與風險等級；也能比較三種目標方案。',
+    '成績：輸入成績，算出剩下的項目需要的分數與風險等級；也能比較三種目標方案、記錄各科成績，並換算 GPA 與棄保模擬。',
     '設定：選擇學院、系所與年級，並可調整學分上限與風險門檻。',
     '教學與示範：隨時可以重新播放這段影片。'
   ];
@@ -39,6 +39,7 @@
     { kind: 'demo', n: 2, label: '角色 B：要拿書卷獎的大學生', short: '角色 B' },
     { kind: 'tutorial', label: '新增課程與學分總覽', short: '學分與課程' },
     { kind: 'demo', n: 3, label: '角色 C：成績中位數的大學生', short: '角色 C' },
+    { kind: 'tutorial', label: '各科成績、GPA 與棄保模擬', short: '各科與 GPA' },
     { kind: 'tutorial', label: '設定與重新播放', short: '設定' }
   ];
 
@@ -329,6 +330,34 @@
   function setSel(el, text, placeholder) {
     el.textContent = text;
     el.classList.toggle('ph', !!placeholder);
+  }
+
+  /** 各科成績示範（v1.26）：三門示範課程，數字由 core/courseGrades.js、gpa.js、strategy.js 計算 */
+  var GRADE_DEMO_COURSES = [
+    { name: '微積分', credits: 3, category: '必修', scores: ['80', '70', '100'] },
+    { name: '通識英文', credits: 2, category: '通識', scores: ['50', '65', '100'] },
+    { name: '體育', credits: 1, category: '選修', scores: ['80', '80', '80'] }
+  ];
+  var PRIORITY_TEXT = { high: '高', mid: '中', low: '低' };
+
+  function gradeDemo() {
+    var courses = GRADE_DEMO_COURSES.map(function (c) {
+      return {
+        name: c.name, credits: c.credits, category: c.category,
+        grades: {
+          passLine: 60,
+          items: [
+            { name: '期中考', weight: 30, score: c.scores[0] },
+            { name: '期末考', weight: 60, score: c.scores[1] },
+            { name: '出席', weight: 10, score: c.scores[2] }
+          ]
+        }
+      };
+    });
+    var sums = courses.map(function (c) { return root.CourseGradeCore.summarize(c); });
+    var gpa = root.GpaCore.gpaOf(sums.map(function (s) { return { score: s.final, credits: s.credits }; }));
+    var sim = root.StrategyCore.dropSimulation(courses);
+    return { courses: courses, sums: sums, gpa: gpa, sim: sim };
   }
 
   function buildScenes() {
@@ -846,8 +875,79 @@
       },
 
       // ===== 設定與重新播放 =====
+      // ===== 各科成績、GPA 與棄保模擬（v1.26） =====
       {
-        ch: 6, title: '設定系所與年級，重新播放', duration: 20000,
+        ch: 6, title: '各科成績、GPA 與棄保模擬', duration: 18000,
+        subs: [
+          { at: 0, text: '每門課都有自己的成績項目與權重' },
+          { at: 4000, text: '權重全部輸入後，才算出最終成績與等第' },
+          { at: 8500, text: '依學分加權算出 GPA（示範對照表）' },
+          { at: 13000, text: '棄保模擬：假設某科當掉，GPA 會掉多少' },
+          { at: 16000, text: '必修或學分高的課，優先保住' }
+        ],
+        mount: function (frame) {
+          frame.setActive(2);
+          var d = gradeDemo();
+          var box = h('div', 'tut-box');
+          var table = h('table', 'tut-table');
+          var hr = h('tr');
+          ['課程', '學分', '最終成績', '等第', '積點'].forEach(function (x) { hr.appendChild(h('th', null, x)); });
+          table.appendChild(kids(h('thead'), [hr]));
+          var tbody = h('tbody');
+          table.appendChild(tbody);
+          var cells = d.courses.map(function (c, i) {
+            var fin = h('td', null, '—');
+            var lt = h('td', null, '—');
+            var gp = h('td', null, '—');
+            tbody.appendChild(kids(h('tr'), [h('td', null, c.name), h('td', null, String(c.credits)), fin, lt, gp]));
+            return { fin: fin, lt: lt, gp: gp, s: d.sums[i] };
+          });
+          var gpaLine = h('div', 'tut-result');
+          var simMsg = h('div', 'tut-msg');
+          var simTable = h('table', 'tut-table');
+          kids(box, [table, gpaLine, simMsg, simTable]);
+          frame.content.appendChild(box);
+
+          var simBuilt = false;
+          function buildSim() {
+            var sh = h('tr');
+            ['順序', '課程', '優先度', '當掉後 GPA', 'GPA 下降'].forEach(function (x) { sh.appendChild(h('th', null, x)); });
+            simTable.appendChild(kids(h('thead'), [sh]));
+            var sb = h('tbody');
+            simTable.appendChild(sb);
+            d.sim.rows.forEach(function (r, i) {
+              sb.appendChild(kids(h('tr'), [
+                h('td', null, String(i + 1)), h('td', null, r.name), h('td', null, PRIORITY_TEXT[r.priority]),
+                h('td', null, r.gpaIfDropped == null ? '—' : String(r.gpaIfDropped)),
+                h('td', null, r.deltaGpa == null ? '—' : String(r.deltaGpa))
+              ]));
+            });
+          }
+
+          return {
+            track: [
+              { at: 2500, el: cells[0].fin, click: true },
+              { at: 8000, el: gpaLine, click: true },
+              { at: 13500, el: simTable, click: true }
+            ],
+            update: function (t) {
+              var on = t >= 4000;
+              cells.forEach(function (x) {
+                x.fin.textContent = on ? String(x.s.final) : '—';
+                x.lt.textContent = on && x.s.letter ? x.s.letter : '—';
+                x.gp.textContent = on && x.s.gp != null ? String(x.s.gp) : '—';
+              });
+              gpaLine.textContent = t >= 8500 ? 'GPA ' + d.gpa.gpa + '（學分 ' + d.gpa.credits + '）' : '';
+              var simOn = t >= 13000;
+              simMsg.textContent = simOn ? '目前 GPA ' + d.sim.baseGpa + '；依保住順序排列' : '';
+              if (simOn && !simBuilt) { simBuilt = true; buildSim(); }
+              if (!simOn && simBuilt) { simBuilt = false; simTable.textContent = ''; }
+            }
+          };
+        }
+      },
+      {
+        ch: 7, title: '設定系所與年級，重新播放', duration: 20000,
         subs: [
           { at: 0, text: '到「設定」選擇學院、系所與年級' },
           { at: 6000, text: '五、六年級為延長修業，功能都能用' },

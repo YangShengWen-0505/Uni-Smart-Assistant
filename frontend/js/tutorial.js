@@ -22,9 +22,9 @@
   var MOVE_MS = 700;   // 游標移動時間
   var PRESS_MS = 350;  // 點擊的漣漪時間
 
-  var NAV = ['學分總覽', '修課', '成績', '設定', '教學與示範'];
+  var NAV = ['總覽', '修課', '成績', '設定', '教學與示範'];
   var NAV_DESC = [
-    '學分總覽：總學分、各類別學分與占比、每學期是否超過上限，以及學期健康度（平均分數評語與進度條）。',
+    '總覽：總學分、各類別學分與占比、每學期是否超過上限，以及學期健康度（平均分數評語與進度條）。',
     '修課：新增課程（可選年級與學期）、指定每門課的學期。',
     '成績：輸入成績，算出剩下的項目需要的分數與風險等級；也能比較三種目標方案、記錄各科成績，並換算 GPA 與棄保模擬。',
     '設定：選擇學院、系所與年級，並可調整學分上限與風險門檻。',
@@ -37,7 +37,7 @@
     { kind: 'demo', n: 1, label: '角色 A：快要被當的大學生', short: '角色 A' },
     { kind: 'tutorial', label: '成績設定：權重與及格線', short: '成績設定' },
     { kind: 'demo', n: 2, label: '角色 B：要拿書卷獎的大學生', short: '角色 B' },
-    { kind: 'tutorial', label: '新增課程與學分總覽', short: '學分與課程' },
+    { kind: 'tutorial', label: '新增課程與總覽', short: '學分與課程' },
     { kind: 'demo', n: 3, label: '角色 C：成績中位數的大學生', short: '角色 C' },
     { kind: 'tutorial', label: '各科成績、GPA 與棄保模擬', short: '各科與 GPA' },
     { kind: 'tutorial', label: '設定與重新播放', short: '設定' }
@@ -635,11 +635,11 @@
 
       // ===== 中段教學：學分與課程 =====
       {
-        ch: 4, title: '新增課程與學分總覽', duration: 17000,
+        ch: 4, title: '新增課程與總覽', duration: 17000,
         subs: [
           { at: 0, text: '在「修課」的「已選課程」填入課程名稱、類別、年級與學期' },
           { at: 4800, text: '按「新增」，已選課程就會更新' },
-          { at: 10200, text: '學分總覽：合計 ' + sumC.total + ' 學分，必修 ' + mustC.credits + '（' + mustC.percent + '%）、通識 ' + genC.credits + '（' + genC.percent + '%）' },
+          { at: 10200, text: '總覽：合計 ' + sumC.total + ' 學分，必修 ' + mustC.credits + '（' + mustC.percent + '%）、通識 ' + genC.credits + '（' + genC.percent + '%）' },
           { at: 14000, text: '沒有選修時，選修顯示 0 學分與 0%' }
         ],
         mount: function (frame) {
@@ -675,7 +675,7 @@
             tbody
           ]);
           var listBox = kids(h('div', 'tut-box'), [h('div', 'tut-ptitle', '已選課程'), listTable]);
-          // 學分總覽：與頁面相同的「類別學分占比」區塊
+          // 總覽：與頁面相同的「類別學分占比」區塊
           var ovBox = h('div', 'tut-box');
           ovBox.hidden = true;
           var totalLine = h('div', 'tut-hint', '');
@@ -829,7 +829,7 @@
       {
         ch: 5, title: '學分平衡：類別占比與荒廢提醒', duration: 14000,
         subs: [
-          { at: 0, text: '學分總覽依類別加總' },
+          { at: 0, text: '總覽依類別加總' },
           { at: 4000, text: '必修 ' + catMust.credits + ' 學分（' + catMust.percent + '%）、通識 ' + catGen.credits + ' 學分（' + catGen.percent + '%）' },
           { at: 8200, text: '沒有選修學分，系統會提醒' },
           { at: 11500, text: '學分平衡，才不會荒廢某一類' }

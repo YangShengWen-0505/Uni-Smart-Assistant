@@ -1,5 +1,5 @@
 /*
- * 導覽：4 個主頁（學分總覽、修課、成績、設定）；修課與成績內有子頁。
+ * 導覽：4 個主頁（總覽、修課、成績、設定）；修課與成績內有子頁。
  * section 以 data-group / data-sub 對應，切換時只改 class 與 aria-current。
  */
 (function (App) {

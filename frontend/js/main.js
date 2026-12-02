@@ -13,7 +13,6 @@
   ui.nav.init();
   ui.courses.init();
   ui.overview.init();
-  ui.timetable.init();
   ui.target.init();
   ui.risk.init();
   ui.gradebook.init();

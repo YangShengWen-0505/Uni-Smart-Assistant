@@ -87,22 +87,9 @@
         <label>學分<input class="num" id="c-credits" type="number" min="0" max="20" step="0.5" value="3"></label>
         <label>年級<select id="c-grade"></select></label>
         <label>學期<select id="c-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
-        <label>時段（選填）<input class="sched" id="c-schedule" placeholder="例如：五 / 8,9 / T 404" maxlength="40"></label>
         <button class="btn" type="submit">新增</button>
       </form>
       <p class="msg" id="c-msg" role="status"></p>
-    </div>
-
-    <div class="card">
-      <h2>週課表</h2>
-      
-      <div class="row" style="margin-bottom:10px">
-        <label>年級<select id="tt-grade"></select></label>
-        <label>學期<select id="tt-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
-      </div>
-      <div id="tt-conflicts"></div>
-      <div class="tt-wrap" id="tt-grid"></div>
-      <div id="tt-unscheduled" style="margin-top:12px"></div>
     </div>
 
     <div class="card">
@@ -349,7 +336,6 @@
 <script src="../core/catalog.js"></script>
 <script src="../core/planner.js"></script>
 <script src="../core/analysis.js"></script>
-<script src="../core/timetable.js"></script>
 <script src="../core/demo.js"></script>
 <script src="../core/sample.js"></script>
 <!-- 前端模組（一般 script，依序載入；命名空間見 js/app.js） -->
@@ -358,7 +344,6 @@
 <script src="js/state.js"></script>
 <script src="js/ui/nav.js"></script>
 <script src="js/ui/courses.js"></script>
-<script src="js/ui/timetable.js"></script>
 <script src="js/ui/overview.js"></script>
 <script src="js/ui/planner.js"></script>
 <script src="js/ui/risk.js"></script>

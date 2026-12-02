@@ -10,8 +10,9 @@
  *   4. 依開課序號去重後寫入 data/catalog.json
  *
  * 學期：
- *   - 115-1（上學期，本學期）：查詢系統 acad/
- *   - 只抓本學期 115-1。學校的查詢頁只提供當學期（前學期入口雖有 114-2，但已決定不納入）。
+ *   - 115-1（本學期）：查詢系統 acad/
+ *   - 114-2（前學期）：查詢系統 acad_last/（v1.25 重新納入；依 v1.5 的查證，學校只在這兩個入口
+ *     提供資料，更早的學期沒有查詢入口，需要使用者手動輸入）
  *
  * 注意：這是某一時點的快照，學期中選課名額與時間可能變動。
  */
@@ -25,11 +26,13 @@ const OUT_DIR = path.join(__dirname, '..', 'data');
 const OUT_FILE = path.join(OUT_DIR, 'catalog.json');
 
 /**
- * 快照包含的學期。只抓本學期：查詢頁只提供當學期，以前的學期請使用者自行手動輸入。
- * （v1.6 撤回前學期 114-2 的查詢，見規劃.md）
+ * 快照包含的學期：本學期（第一筆，為 currentTerm）與上學期。
+ * 更早的學期沒有查詢入口，請使用者自行手動輸入。
+ * （v1.6 曾撤回 114-2，v1.25 依使用者需求重新納入，見規劃.md）
  */
 const TERMS = [
-  { key: '115-1', label: '115-1（上學期，本學期）', baseUrl: 'https://esquery.tku.edu.tw/acad/' },
+  { key: '115-1', label: '115-1（本學期）', baseUrl: 'https://esquery.tku.edu.tw/acad/' },
+  { key: '114-2', label: '114-2（前學期）', baseUrl: 'https://esquery.tku.edu.tw/acad_last/' },
 ];
 const CURRENT_TERM = TERMS[0].key;
 

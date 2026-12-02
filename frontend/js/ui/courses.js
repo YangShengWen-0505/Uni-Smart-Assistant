@@ -10,7 +10,6 @@
   var S = App.state;
   var CC = window.CreditCore;
   var PC = window.PlannerCore;
-  var TT = window.TimetableCore;
 
   /** 已選課程清單（表格）；每門課可指定學期，刪除會立即重畫 */
   function render() {
@@ -39,23 +38,7 @@
       termSel.addEventListener('change', function () {
         c.term = termSel.value;
         S.saveCourses();
-        // 學期改變會影響學分總覽與課表，因此整體重畫
-        S.refreshCredits();
-      });
-      // v1.21：時段可手動輸入或修改（開課查詢已移除，過去學期的課也靠這裡補時段）；格式錯誤時還原並提示
-      var schedInput = el('input', {
-        type: 'text', className: 'sched', placeholder: '例如：五 / 8,9 / T 404',
-        maxlength: '40', 'aria-label': c.name + ' 時段', value: c.schedule || ''
-      });
-      schedInput.addEventListener('change', function () {
-        var r = TT.normalizeSchedule(schedInput.value);
-        if (r.error) {
-          setMsg(document.getElementById('c-msg'), '「' + c.name + '」' + r.error, true);
-          schedInput.value = c.schedule || '';
-          return;
-        }
-        c.schedule = r.value;
-        S.saveCourses();
+        // 學期改變會影響學分總覽與成績頁，因此整體重畫
         S.refreshCredits();
       });
       var view = S.courseView(c);
@@ -64,15 +47,13 @@
         el('td', { text: view.category }),
         el('td', { className: 'num', text: String(view.credits) }),
         el('td', {}, [termSel]),
-        el('td', {}, [schedInput]),
         el('td', {}, [delBtn])
       ]));
     });
     list.appendChild(el('table', {}, [
       el('thead', {}, [el('tr', {}, [
         el('th', { text: '課程' }), el('th', { text: '類別' }),
-        el('th', { className: 'num', text: '學分' }), el('th', { text: '學期' }),
-        el('th', { text: '時段' }), el('th', { text: '' })
+        el('th', { className: 'num', text: '學分' }), el('th', { text: '學期' }), el('th', { text: '' })
       ])]),
       tbody
     ]));
@@ -116,18 +97,14 @@
       };
       var err = CC.validateCourse(course);
       if (err) { setMsg(msg, err, true); return; }
-      var sched = TT.normalizeSchedule(document.getElementById('c-schedule').value);
-      if (sched.error) { setMsg(msg, sched.error, true); return; }
       S.courses.push({
         name: course.name,
         category: course.category,
         credits: Number(course.credits),
-        term: document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value,
-        schedule: sched.value
+        term: document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value
       });
       S.saveCourses();
       document.getElementById('c-name').value = '';
-      document.getElementById('c-schedule').value = '';
       setMsg(msg, '已新增「' + course.name + '」');
       S.refreshCredits();
     });

@@ -68,7 +68,6 @@
     ui.planner.renderLimits();
     ui.planner.render();
     ui.overview.render();
-    ui.timetable.render();
     if (ui.gradebook) ui.gradebook.render();
   }
 

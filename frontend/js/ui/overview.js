@@ -15,21 +15,30 @@
   var HC = window.HealthCore;
 
   var GE = window.GeneralEdCore;
+  var PL = window.PlanningCore;
+
+  /** v1.29：下學期規劃建議選的學期（null 代表預設：第一個尚未規劃的學期） */
+  var adviceKey = null;
+
+  /** 通識摘要（與通識領域卡片、畢業檢查、規劃建議共用） */
+  function generalSummary() {
+    var list = S.courses.map(function (c) {
+      var v = S.courseView(c);
+      return { name: c.name, credits: v.credits, domainCodes: c.domainCodes || [] };
+    });
+    return GE.summarize(list);
+  }
 
   /**
    * v1.27：通識架構（大類 → 領域 → 學門），依淡江大學 114 學年度入學新生（日間學制）的規定。
-   * 只統計帶有領域代碼的課（從開課查詢加入的課）；手動新增的課無法判斷領域。
+   * 只統計帶有領域代碼的課（從開課查詢加入，或手動新增時選了領域的課）。
    */
   function renderGeneralEd() {
     var box = document.getElementById('an-general');
     if (!box || !GE) return;
     box.textContent = '';
-    var list = S.courses.map(function (c) {
-      var v = S.courseView(c);
-      return { name: c.name, credits: v.credits, domainCodes: c.domainCodes || [] };
-    });
-    var g = GE.summarize(list);
-    box.appendChild(el('p', { className: 'hint', text: '依淡江大學 114 學年度入學新生（日間學制）的通識架構。只統計從開課查詢加入的課（帶有領域代碼）；手動新增的課無法判斷領域。' }));
+    var g = generalSummary();
+    box.appendChild(el('p', { className: 'hint', text: '依淡江大學 114 學年度入學新生（日間學制）的通識架構。只統計帶有領域代碼的課：從開課查詢加入，或手動新增時選了通識領域。' }));
 
     g.groups.forEach(function (grp) {
       box.appendChild(el('div', { className: 'total', style: 'margin-top:10px', text: grp.name + '：已修 ' + grp.credits + ' / ' + grp.required + ' 學分' }));
@@ -110,6 +119,97 @@
     box.appendChild(el('p', { className: 'msg', text: gpaText }));
   }
 
+  /** v1.29：畢業條件檢查清單（達標 / 未達標 / 未設定） */
+  function renderChecklist(r, general) {
+    var box = document.getElementById('an-checklist');
+    if (!box || !PL) return;
+    box.textContent = '';
+    var cl = PL.graduationChecklist({
+      total: r.total,
+      gradCredits: S.settings.gradCredits || null,
+      byCategory: r.byCategory,
+      categoryTargets: S.settings.categoryTargets || {},
+      general: general
+    });
+    box.appendChild(el('p', { className: 'msg', text: '已達成 ' + cl.met + ' 項、未達成 ' + cl.unmet + ' 項、未設定 ' + cl.unset + ' 項（未設定的不判斷）。' }));
+    var STATUS = {
+      met: { cls: 'safe', icon: 'check', word: '達標' },
+      unmet: { cls: 'watch', icon: 'alert', word: '未達標' },
+      unset: { cls: 'no_data', icon: 'info', word: '未設定' }
+    };
+    cl.items.forEach(function (it) {
+      var st = STATUS[it.status];
+      box.appendChild(el('div', { className: 'result ' + st.cls, role: 'status' }, [
+        iconEl(st.icon),
+        el('span', {}, [
+          el('strong', { text: st.word + '：' }), document.createTextNode(it.label + '　' + it.detail)
+        ])
+      ]));
+    });
+  }
+
+  /**
+   * v1.29：下學期規劃建議。學期預設為第一個尚未規劃的學期，可以改選；
+   * 每學期建議上限優先用該學期的學分上限，沒有上限時由剩餘學分平均推算。
+   */
+  function renderAdvice(r, general) {
+    var sel = document.getElementById('advice-term');
+    var box = document.getElementById('an-advice');
+    if (!sel || !box || !PL) return;
+    var terms = r.terms || [];
+    var defaultIdx = -1;
+    terms.forEach(function (t, i) { if (defaultIdx === -1 && t.count === 0) defaultIdx = i; });
+    if (defaultIdx === -1) defaultIdx = terms.length - 1;
+    if (!adviceKey || !terms.some(function (t) { return t.key === adviceKey; })) {
+      adviceKey = terms[defaultIdx] ? terms[defaultIdx].key : null;
+    }
+    sel.textContent = '';
+    terms.forEach(function (t) {
+      sel.appendChild(el('option', { value: t.key, text: t.label + (t.count === 0 ? '（尚未規劃）' : '') }));
+    });
+    sel.value = adviceKey || '';
+    box.textContent = '';
+    if (!adviceKey) return;
+
+    var idx = terms.map(function (t) { return t.key; }).indexOf(adviceKey);
+    var chosen = terms[idx];
+    var limit = S.limitsMap()[adviceKey];
+    var gradCredits = S.settings.gradCredits || null;
+    var remainingTotal = gradCredits ? Math.max(0, gradCredits - r.total) : null;
+    // 從選定的學期起，還有幾個尚未規劃的學期（用來平均分配剩餘學分）
+    var termsLeft = terms.slice(idx).filter(function (t) { return t.count === 0; }).length;
+    var capacity = limit ? Number(limit)
+      : (remainingTotal !== null && termsLeft > 0 ? Math.ceil(remainingTotal / termsLeft) : null);
+
+    var adv = PL.termAdvice({
+      total: r.total,
+      gradCredits: gradCredits,
+      byCategory: r.byCategory,
+      categoryTargets: S.settings.categoryTargets || {},
+      general: general,
+      capacity: capacity
+    });
+
+    var head = '規劃學期：' + chosen.label + '。';
+    if (adv.capacity !== null) head += '建議這學期上限約 ' + adv.capacity + ' 學分' + (limit ? '（學期上限）' : '（剩餘學分平均）') + '。';
+    if (adv.remainingTotal !== null) head += '總學分還差 ' + adv.remainingTotal + ' 學分。';
+    box.appendChild(el('p', { className: 'msg', text: head }));
+
+    if (adv.suggestions.length === 0) {
+      box.appendChild(el('div', { className: 'empty', text: '目前沒有尚缺的通識或類別目標。若要看類別建議，請先在上方設定類別目標學分。' }));
+    } else {
+      adv.suggestions.forEach(function (s) {
+        var txt = s.label + '：' + (adv.capacity !== null ? '建議這學期修 ' + s.suggested + ' 學分' : '還缺 ' + s.need + ' 學分');
+        if (adv.capacity !== null) txt += '（尚缺 ' + s.need + ' 學分）';
+        box.appendChild(el('div', { className: 'result ' + (s.suggested > 0 ? 'needed' : 'no_data'), role: 'status' }, [
+          iconEl(s.suggested > 0 ? 'info' : 'check'), el('span', { text: txt })
+        ]));
+      });
+      if (adv.deferred > 0) box.appendChild(el('p', { className: 'hint', text: '這學期分不完的 ' + adv.deferred + ' 學分，要延到之後的學期。' }));
+    }
+    adv.notes.forEach(function (n) { box.appendChild(el('p', { className: 'hint', text: n })); });
+  }
+
   function render() {
     var r = AC.analyze(S.courses, {
       settings: S.settings,
@@ -169,6 +269,9 @@
     });
 
     renderGeneralEd();
+    var general = generalSummary();
+    renderChecklist(r, general);
+    renderAdvice(r, general);
 
     // 提醒
     var warnBox = document.getElementById('an-warn');
@@ -186,6 +289,11 @@
 
   function init() {
     document.getElementById('grad-form').addEventListener('submit', function (e) { e.preventDefault(); });
+    document.getElementById('advice-form').addEventListener('submit', function (e) { e.preventDefault(); });
+    document.getElementById('advice-term').addEventListener('change', function (e) {
+      adviceKey = e.target.value || null;
+      render();
+    });
 
     // v1.24：各類別目標學分（選填），用於學期健康度的「還差幾學分」
     var tf = document.getElementById('an-target-form');

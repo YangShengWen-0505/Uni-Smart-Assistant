@@ -84,6 +84,7 @@
       <form class="row" id="course-form" autocomplete="off">
         <label>課程名稱<input class="name" id="c-name" placeholder="例如：微積分" maxlength="40"></label>
         <label>類別<select id="c-cat"></select></label>
+        <label>通識領域（通識課選填）<select id="c-domain"></select></label>
         <label>學分<input class="num" id="c-credits" type="number" min="0" max="20" step="0.5" value="3"></label>
         <label>年級<select id="c-grade"></select></label>
         <label>學期<select id="c-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
@@ -129,6 +130,21 @@
     <div class="card">
       <h2>通識領域</h2>
       <div id="an-general"></div>
+    </div>
+
+    <div class="card">
+      <h2>畢業條件檢查（v1.29）</h2>
+      <p class="hint">逐項檢查總學分、類別目標與通識架構。未設定的項目不判斷，請先在上方設定畢業學分與類別目標。體育、服務學習與系所必修清單尚未收錄。</p>
+      <div id="an-checklist"></div>
+    </div>
+
+    <div class="card">
+      <h2>下學期規劃建議（v1.29）</h2>
+      <p class="hint">依剩餘學分與各類別、通識的缺口，建議這一學期優先修哪些類別。預設為第一個尚未規劃的學期，可以改選。</p>
+      <form class="row" id="advice-form" autocomplete="off">
+        <label>規劃學期<select id="advice-term"></select></label>
+      </form>
+      <div id="an-advice" style="margin-top:8px"></div>
     </div>
 
     <div class="card">
@@ -294,6 +310,10 @@
       </form>
       <div id="gpa-result" style="margin-top:8px"></div>
 
+      <h3 class="card-title-sm" style="margin-top:14px">各學期 GPA（v1.29）</h3>
+      <p class="hint">依學期分別計算，不受上方學期篩選影響。條形以 4.3 制為滿分換算，僅供比較。</p>
+      <div id="gpa-trend"></div>
+
       <h3 class="card-title-sm" style="margin-top:14px">等第對照表（可修改）</h3>
       <div style="overflow-x:auto">
         <table>
@@ -337,6 +357,7 @@
 <script src="../core/strategy.js"></script>
 <script src="../core/health.js"></script>
 <script src="../core/general-ed.js"></script>
+<script src="../core/planning.js"></script>
 <script src="../core/catalog.js"></script>
 <script src="../core/planner.js"></script>
 <script src="../core/analysis.js"></script>

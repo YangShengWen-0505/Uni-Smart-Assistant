@@ -65,10 +65,12 @@
     if (!gradCredits || !isFinite(g) || g <= 0) return null;
     var percent = round1(clamp(total / g * 100, 0, 100));
     var left = Math.max(0, round1(g - total));
+    var detail = left > 0 ? '還差 ' + left + ' 學分' : '已達畢業學分';
     return {
       percent: percent,
       left: left,
-      text: barText(percent) + ' ' + percent + '%（' + (left > 0 ? '還差 ' + left + ' 學分' : '已達畢業學分') + '）'
+      detail: detail,
+      text: barText(percent) + ' ' + percent + '%（' + detail + '）'
     };
   }
 
@@ -84,15 +86,18 @@
       if (isFinite(t) && t > 0) {
         var pct = round1(clamp(row.credits / t * 100, 0, 100));
         var left = Math.max(0, round1(t - row.credits));
+        var detail = left > 0 ? '還差 ' + left + ' 學分' : '已達目標';
         return {
           category: row.category,
           percent: pct,
-          text: row.category + ' ' + barText(pct) + ' ' + pct + '%（' + (left > 0 ? '還差 ' + left + ' 學分' : '已達目標') + '）'
+          detail: detail,
+          text: row.category + ' ' + barText(pct) + ' ' + pct + '%（' + detail + '）'
         };
       }
       return {
         category: row.category,
         percent: row.percent,
+        detail: '未設定目標',
         text: row.category + ' ' + barText(row.percent) + ' ' + row.percent + '%（未設定目標）'
       };
     });

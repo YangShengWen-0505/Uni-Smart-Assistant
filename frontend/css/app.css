@@ -24,7 +24,6 @@
   /* 側欄底部的兩個按鈕：載入範例在上，教學與示範在最下方（v1.19） */
   #sample-group { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
   #sample-group .tut-open { margin-top: 0; }
-  @media (max-width: 859px) { #sample-group { margin-top: 0; display: inline-flex; flex-direction: row; vertical-align: middle; } }
   .side-nav { display: flex; flex-direction: column; gap: 2px; }
   .side-nav button {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -160,11 +159,14 @@
   /* ---------- 響應式 ---------- */
   @media (max-width: 859px) {
     .app { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-    .sidebar { position: sticky; top: 0; z-index: 10; height: auto; overflow: visible; display: block; padding: 8px 12px; }
+    /* 頂部固定列：導覽獨占一列，範例與教學按鈕併排在第二列（可橫向捲動），避免手機上固定列過高 */
+    .sidebar { position: sticky; top: 0; z-index: 10; height: auto; overflow: visible; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; padding: 8px 12px; }
     .brand { display: none; }
-    .side-nav { flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 2px; }
+    .side-nav { grid-column: 1 / -1; min-width: 0; flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 2px; scrollbar-width: none; }
     .side-nav button { width: auto; flex: 0 0 auto; white-space: nowrap; border-left: 0; border-radius: 999px; padding: 7px 13px; }
     .side-nav button[aria-current="page"] { background: var(--accent); color: var(--primary); }
+    #sample-group { margin-top: 0; min-width: 0; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    #sample-group .tut-open, #tut-open { flex: 0 0 auto; width: auto; margin: 0; border-radius: 999px; padding: 6px 12px; font-size: .84rem; white-space: nowrap; display: inline-flex; }
     header, main, footer { padding-left: 16px; padding-right: 16px; }
     .term-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .limit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -173,6 +175,8 @@
     input.name { width: 100%; }
     form.row > label { width: 100%; }
     input.num { width: 100%; }
+    /* iOS Safari 在輸入框字級小於 16px 時會自動放大頁面，故手機上統一為 16px */
+    input, select { font-size: 16px; }
   }
   /* 平板直向（600–859px）：導覽按鈕換行顯示，不需要橫向捲動就能看到所有功能 */
   @media (min-width: 600px) and (max-width: 859px) {

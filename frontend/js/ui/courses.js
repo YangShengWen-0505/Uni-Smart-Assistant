@@ -10,6 +10,12 @@
   var S = App.state;
   var CC = window.CreditCore;
   var PC = window.PlannerCore;
+  var GE = window.GeneralEdCore;
+
+  /** 通識領域代碼（A01…A18）→ 學門名稱；找不到時回傳代碼本身 */
+  function domainLabel(code) {
+    return GE ? GE.labelOf(code) : code;
+  }
 
   /** 已選課程清單（表格）；每門課可指定學期，刪除會立即重畫 */
   function render() {
@@ -44,9 +50,11 @@
         S.refreshCredits();
       });
       var view = S.courseView(c);
+      // v1.29：手動新增的通識課可選領域；有領域代碼的課（開課查詢加入）也會顯示領域
+      var domainText = (c.domainCodes && c.domainCodes.length) ? '（' + domainLabel(c.domainCodes[0]) + '）' : '';
       tbody.appendChild(el('tr', {}, [
         el('td', { text: c.name }),
-        el('td', { text: view.category }),
+        el('td', { text: view.category + domainText }),
         el('td', { className: 'num', text: String(view.credits) }),
         el('td', {}, [termSel]),
         el('td', {}, [delBtn])
@@ -88,6 +96,13 @@
       catSelect.appendChild(el('option', { value: c, text: c }));
     });
 
+    // v1.29：通識領域選單（A01…A18，與開課查詢的領域代碼相同）
+    var domainSelect = document.getElementById('c-domain');
+    domainSelect.appendChild(el('option', { value: '', text: '不指定' }));
+    if (GE) Object.keys(GE.LABELS).sort().forEach(function (code) {
+      domainSelect.appendChild(el('option', { value: code, text: code + ' ' + GE.LABELS[code] }));
+    });
+
     // 新增課程
     document.getElementById('course-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -99,12 +114,19 @@
       };
       var err = CC.validateCourse(course);
       if (err) { setMsg(msg, err, true); return; }
+      var domain = domainSelect.value;
+      if (domain && course.category !== '通識') {
+        setMsg(msg, '通識領域只適用於類別為「通識」的課程', true);
+        return;
+      }
       S.courses.push({
         name: course.name,
         category: course.category,
         credits: Number(course.credits),
-        term: document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value
+        term: document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value,
+        domainCodes: domain ? [domain] : []
       });
+      domainSelect.value = '';
       S.saveCourses();
       document.getElementById('c-name').value = '';
       setMsg(msg, '已新增「' + course.name + '」');

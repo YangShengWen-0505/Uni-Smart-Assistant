@@ -15,6 +15,8 @@
   var CG = window.CourseGradeCore;
   var GPA = window.GpaCore;
   var ST = window.StrategyCore;
+  var HC = window.HealthCore;
+  var PC = window.PlannerCore;
 
   var PRIORITY_TEXT = { high: '高', mid: '中', low: '低' };
   var ready = false;
@@ -52,8 +54,49 @@
     renderCourseResult();
     renderSummary();
     renderGpa();
+    renderTrend();
     renderSim();
     if (App.ui.overview) App.ui.overview.render();
+  }
+
+  /** v1.29：各學期 GPA（依學期分別計算，不受上方學期篩選影響） */
+  function renderTrend() {
+    var box = document.getElementById('gpa-trend');
+    if (!box || !HC || !PC) return;
+    box.textContent = '';
+    if (S.courses.length === 0) {
+      box.appendChild(el('div', { className: 'empty', text: '尚未新增課程。' }));
+      return;
+    }
+    var sc = scaleOf();
+    var items = S.courses.map(function (c) {
+      var s = summaryOf(c);
+      return { term: c.term || '', score: s.final, credits: s.credits };
+    });
+    var rows = GPA.trendByTerm(items, sc);
+    if (!rows.some(function (r) { return r.gpa != null; })) {
+      box.appendChild(el('div', { className: 'empty', text: '尚無已完成的最終成績，無法計算各學期 GPA。' }));
+      return;
+    }
+    var maxGp = Math.max.apply(null, sc.map(function (r) { return Number(r.gp) || 0; })) || 1;
+    var labels = {};
+    PC.TERMS.forEach(function (t) { labels[t.key] = t.label; });
+    rows.forEach(function (r) {
+      var name = r.term ? (labels[r.term] || r.term) : '未排入學期';
+      var text, bar = '';
+      if (r.gpa == null) {
+        text = '尚無最終成績（' + r.pending + ' 科待完成）';
+      } else {
+        text = 'GPA ' + r.gpa + '（' + r.count + ' 科，' + r.credits + ' 學分）';
+        if (r.pending) text += '，另 ' + r.pending + ' 科未計入';
+        bar = HC.barText(Math.round(r.gpa / maxGp * 100));
+      }
+      box.appendChild(el('div', { className: 'tbar' }, [
+        el('span', { className: 'tbar-label', text: name }),
+        el('span', { className: 'tbar-bar', 'aria-hidden': 'true', text: bar }),
+        el('span', { className: 'tbar-text', text: text })
+      ]));
+    });
   }
 
   /** 課程下拉選單 */

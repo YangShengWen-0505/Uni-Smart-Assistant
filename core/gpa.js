@@ -95,13 +95,48 @@
     return { ok: gpa + EPS >= t, diff: round2(gpa - t) };
   }
 
+  /** 學期代碼排序用：「1-1」→ 11；沒有學期（空字串）排在最後 */
+  function termRank(term) {
+    var m = /^(\d)-(\d)$/.exec(term || '');
+    return m ? Number(m[1]) * 10 + Number(m[2]) : Infinity;
+  }
+
+  /**
+   * 各學期的 GPA（v1.29）：依學期分組，每組用 gpaOf 計算。沒有最終成績的學期 gpa 為 null。
+   * @param {Array<{term:string, score:number|null, credits:number}>} items 每門課（score 為最終分數）
+   * @returns {Array<{term:string, gpa:number|null, credits:number, count:number, pending:number}>}
+   *   pending：該學期尚未有最終成績的課數；依學期順序排列，未排入學期（空字串）放最後
+   */
+  function trendByTerm(items, scale) {
+    var groups = {};
+    var order = [];
+    (items || []).forEach(function (it) {
+      var k = it.term || '';
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(it);
+    });
+    order.sort(function (a, b) {
+      var ra = termRank(a);
+      var rb = termRank(b);
+      if (ra !== rb) return ra < rb ? -1 : 1;
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    return order.map(function (k) {
+      var list = groups[k];
+      var scored = list.filter(function (it) { return it.score !== '' && it.score != null; });
+      var g = gpaOf(scored, scale);
+      return { term: k, gpa: g.gpa, credits: g.credits, count: g.count, pending: list.length - scored.length };
+    });
+  }
+
   var api = {
     DEFAULT_SCALE: DEFAULT_SCALE,
     DEFAULT_THRESHOLD: DEFAULT_THRESHOLD,
     normalizeScale: normalizeScale,
     letterFor: letterFor,
     gpaOf: gpaOf,
-    meetsThreshold: meetsThreshold
+    meetsThreshold: meetsThreshold,
+    trendByTerm: trendByTerm
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

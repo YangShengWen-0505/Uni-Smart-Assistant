@@ -1,5 +1,5 @@
 /*
- * 學分總覽（v1.8）：學分概況、畢業學分進度、每學期狀態、通識領域與提醒。
+ * 總覽（v1.8）：學分概況、畢業學分進度、每學期狀態、通識領域與提醒。
  * 計算來自 core/analysis.js，這裡只負責顯示。
  */
 (function (App) {
@@ -13,6 +13,51 @@
   var CG = window.CourseGradeCore;
   var GPA = window.GpaCore;
   var HC = window.HealthCore;
+
+  var GE = window.GeneralEdCore;
+
+  /**
+   * v1.27：通識架構（大類 → 領域 → 學門），依淡江大學 114 學年度入學新生（日間學制）的規定。
+   * 只統計帶有領域代碼的課（從開課查詢加入的課）；手動新增的課無法判斷領域。
+   */
+  function renderGeneralEd() {
+    var box = document.getElementById('an-general');
+    if (!box || !GE) return;
+    box.textContent = '';
+    var list = S.courses.map(function (c) {
+      var v = S.courseView(c);
+      return { name: c.name, credits: v.credits, domainCodes: c.domainCodes || [] };
+    });
+    var g = GE.summarize(list);
+    box.appendChild(el('p', { className: 'hint', text: '依淡江大學 114 學年度入學新生（日間學制）的通識架構。只統計從開課查詢加入的課（帶有領域代碼）；手動新增的課無法判斷領域。' }));
+
+    g.groups.forEach(function (grp) {
+      box.appendChild(el('div', { className: 'total', style: 'margin-top:10px', text: grp.name + '：已修 ' + grp.credits + ' / ' + grp.required + ' 學分' }));
+      grp.subgroups.forEach(function (s) {
+        var status;
+        if (s.min != null) status = s.met ? '已達至少 ' + s.min + ' 學分' : '還差 ' + (s.min - s.credits) + ' 學分（至少 ' + s.min + '）';
+        else status = s.met ? '已修' : '尚未修';
+        var head = el('div', { style: 'margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [
+          el('span', { style: 'font-weight:700', text: s.name }),
+          el('span', { className: 'tag ' + (s.met ? 'ok' : 'attn'), text: status })
+        ]);
+        box.appendChild(head);
+        if (s.note) box.appendChild(el('div', { className: 'hint', style: 'margin:2px 0 0', text: s.note }));
+        var tags = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' });
+        s.items.forEach(function (it) {
+          var text = it.covered ? it.label + '（' + it.count + ' 科 ' + it.credits + ' 學分）' : it.label;
+          tags.appendChild(el('span', { className: 'tag ' + (it.covered ? 'ok' : 'muted'), text: text }));
+        });
+        box.appendChild(tags);
+      });
+    });
+
+    if (g.warnings.length) {
+      g.warnings.forEach(function (m) {
+        box.appendChild(el('div', { className: 'result danger', role: 'status', style: 'margin-top:10px' }, [iconEl('alert'), el('span', { text: m })]));
+      });
+    }
+  }
 
   /** 評語語氣對應到結果樣式 */
   var TONE_CLASS = { ok: 'safe', attn: 'watch', danger: 'failed' };
@@ -112,18 +157,7 @@
       ]));
     });
 
-    // 通識領域
-    var geBox = document.getElementById('an-general');
-    geBox.textContent = '';
-    if (r.generalEd.total === 0) {
-      geBox.appendChild(el('div', { className: 'empty', text: '快照中沒有通識領域資料。' }));
-    } else {
-      geBox.appendChild(el('div', { className: 'total', text: '已涵蓋 ' + r.generalEd.covered.length + ' / ' + r.generalEd.total + ' 個領域' }));
-      var geTags = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
-      r.generalEd.covered.forEach(function (l) { geTags.appendChild(el('span', { className: 'tag ok', text: l })); });
-      r.generalEd.missing.forEach(function (l) { geTags.appendChild(el('span', { className: 'tag muted', text: l })); });
-      geBox.appendChild(geTags);
-    }
+    renderGeneralEd();
 
     // 提醒
     var warnBox = document.getElementById('an-warn');

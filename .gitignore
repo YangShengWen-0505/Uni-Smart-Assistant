@@ -1,0 +1,13 @@
+# 建置產物（由 GitHub Actions 重新產生）
+dist/
+
+# 依賴與系統檔案
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器與本機設定
+.vscode/
+.idea/
+*.log

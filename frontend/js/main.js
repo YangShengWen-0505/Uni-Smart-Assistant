@@ -1,0 +1,32 @@
+/*
+ * 啟動流程（最後載入）。順序與拆分前相同：
+ *   1. 各模組綁定事件（init）
+ *   2. 教學與示範影片；播完後才檢查首次設定
+ *   3. 依目前資料重畫所有頁面
+ * 新增頁面時：在 ui/ 建立模組，並在這裡加入 init；需要重畫的地方呼叫 App.state.refreshCredits()。
+ */
+(function (App) {
+  'use strict';
+
+  var ui = App.ui;
+
+  ui.nav.init();
+  ui.courses.init();
+  ui.overview.init();
+  ui.timetable.init();
+  ui.target.init();
+  ui.risk.init();
+  ui.settings.init();
+  ui.onboarding.init();
+  ui.samples.init();
+
+  // 「教學與示範」按鈕
+  document.getElementById('tut-open').addEventListener('click', function () { window.Tutorial.open(); });
+
+  // 每次開啟網站先播放教學與示範（可勾選「不再顯示」）；載入範例後重新整理時則略過
+  if (ui.samples.consumeReloadFlag()) ui.onboarding.maybeFirstRun();
+  else window.Tutorial.start(ui.onboarding.maybeFirstRun);
+
+  App.state.refreshCredits();
+  ui.risk.renderRows();
+})(window.App);

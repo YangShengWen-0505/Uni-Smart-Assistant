@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大學生智慧管理助手</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<!-- 圖示集（見 DESIGN.md 的 Components → 圖示）：24×24 線條圖示，顏色跟隨文字色，離線可用 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V13M10 20V6M16 20v-9M2 20h20"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20.5h20L12 3z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></symbol>
+</svg>
+<div class="onboard" id="onboard" role="dialog" aria-modal="true" aria-labelledby="ob-title" hidden>
+  <div class="onboard-card">
+    <h2 id="ob-title">先設定你的學院、系所與年級</h2>
+    <p class="hint">之後可在「設定」頁修改。</p>
+    <form class="row" id="ob-form" autocomplete="off">
+      <label>學院<select id="ob-college"></select></label>
+      <label>系所<select id="ob-dept"></select></label>
+      <label>年級<select id="ob-grade"></select></label>
+    </form>
+    <p class="msg" id="ob-msg" role="status"></p>
+    <div class="onboard-actions">
+      <button type="button" class="btn ghost" id="ob-skip">稍後再說</button>
+      <button type="button" class="btn" id="ob-save">完成設定</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+<aside class="sidebar">
+  <div class="brand">大學生智慧管理助手</div>
+  <nav class="side-nav" aria-label="功能選單">
+    <button type="button" data-tab="overview" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>學分總覽</span></button>
+    <button type="button" data-tab="courses"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>修課</span></button>
+    <button type="button" data-tab="grades"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>成績</span></button>
+    <button type="button" data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg><span>設定</span></button>
+  </nav>
+  <div id="sample-group">
+    <button type="button" class="tut-open" data-persona="A" title="快要被當的大學生：期中偏低，查看風險預警與各項目需要的分數"><span>快要被當的大學生</span></button>
+    <button type="button" class="tut-open" data-persona="B" title="要拿書卷獎的大學生：查看目標分數與方案比較"><span>要拿書卷獎的大學生</span></button>
+    <button type="button" class="tut-open" data-persona="C" title="成績中位數的大學生：查看四年規劃與學期上限提醒"><span>成績中位數的大學生</span></button>
+  </div>
+  <button type="button" class="tut-open" id="tut-open"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>教學與示範</span></button>
+</aside>
+
+<div class="content">
+<header>
+  <h1>大學生智慧管理助手</h1>
+  <p class="sub">學分、課表、學期規劃與及格風險</p>
+</header>
+
+<main>
+  <nav class="sub-nav" id="sub-nav" aria-label="子功能選單" hidden></nav>
+
+  <!-- ============ 四年修課規劃（US-005） ============ -->
+  <section class="panel" id="panel-plan" data-group="courses" data-sub="plan">
+    <div class="card">
+      <h2>學期修課規劃</h2>
+      <p class="hint">每學期的學分與提醒</p>
+      <div id="p-warnings" style="margin-top:8px"></div>
+      <div id="p-grid" class="term-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ 已選課程 ============ -->
+  <section class="panel" id="panel-courses" data-group="courses" data-sub="courses">
+    <div class="card">
+      <h2>新增課程</h2>
+      <form class="row" id="course-form" autocomplete="off">
+        <label>課程名稱<input class="name" id="c-name" placeholder="例如：微積分" maxlength="40"></label>
+        <label>類別<select id="c-cat"></select></label>
+        <label>學分<input class="num" id="c-credits" type="number" min="0" max="20" step="0.5" value="3"></label>
+        <label>年級<select id="c-grade"></select></label>
+        <label>學期<select id="c-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
+        <button class="btn" type="submit">新增</button>
+      </form>
+      <p class="msg" id="c-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2>週課表</h2>
+      
+      <div class="row" style="margin-bottom:10px">
+        <label>年級<select id="tt-grade"></select></label>
+        <label>學期<select id="tt-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
+      </div>
+      <div id="tt-conflicts"></div>
+      <div class="tt-wrap" id="tt-grid"></div>
+      <div id="tt-unscheduled" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>已選課程</h2>
+      <div id="course-list"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn danger small" id="clear-courses" type="button">清空全部</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============ 學分總覽（US-001 / US-002） ============ -->
+  <section class="panel active" id="panel-overview" data-group="overview">
+    <div class="card">
+      <h2>學分概況</h2>
+      <div class="stat-grid" id="an-stats"></div>
+      <div id="an-grad-box" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>每學期學分</h2>
+      <p class="hint">只計算已排入學期的課程。</p>
+      <div id="an-terms"></div>
+    </div>
+
+    <div class="card">
+      <h2>通識領域</h2>
+      <div id="an-general"></div>
+    </div>
+
+    <div class="card">
+      <h2>提醒</h2>
+      <div id="an-warn"></div>
+    </div>
+
+    <div class="card">
+      <h2>類別學分占比</h2>
+      <div class="total" id="total-line"></div>
+      <div id="category-bars"></div>
+    </div>
+  </section>
+
+  <!-- ============ 及格風險（US-003 / US-006） ============ -->
+  <section class="panel" id="panel-risk" data-group="grades" data-sub="risk">
+    <div class="card">
+      <h2>及格線與成績項目</h2>
+      <div id="g-risk" role="status" aria-live="polite"></div>
+      <button class="btn ghost small" type="button" data-goto="settings" style="margin-top:10px">前往設定</button>
+
+      <div style="margin-top:12px">
+        <h3 class="card-title-sm">各項目個別需要多少</h3>
+        <p class="hint">其他未輸入的項目以此分數計算。</p>
+        <form class="row" id="pi-form" autocomplete="off">
+          <label>其他未輸入項目的假設分數<input class="num" id="pi-others" type="number" min="0" max="100" step="1" value="60"></label>
+          <button class="btn small" id="pi-calc" type="button">計算各項目</button>
+        </form>
+        <div id="pi-result" style="margin-top:8px"></div>
+      </div>
+      <p class="hint">權重加總不可超過 100%。</p>
+      <form class="row" id="grade-form" autocomplete="off">
+        <label>及格線<input class="num" id="g-pass" type="number" min="0" max="100" step="1" value="60"></label>
+      </form>
+      <div style="margin-top:12px;overflow-x:auto">
+        <table>
+          <thead><tr><th>項目</th><th class="num">權重 %</th><th class="num">分數（可留空）</th><th></th></tr></thead>
+          <tbody id="grade-rows"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" id="add-item" type="button">＋ 新增項目</button>
+        <button class="btn small" id="calc-grade" type="button">計算所需分數</button>
+      </div>
+      <p class="msg" id="g-msg" role="status"></p>
+      <div id="g-result"></div>
+    </div>
+
+  </section>
+
+  <!-- ============ 設定（v1.11）：系所與年級、學分、通識、風險門檻、進階 ============ -->
+  <section class="panel" id="panel-settings" data-group="settings">
+    
+
+    <div class="card">
+      <h2>系所與年級</h2>
+      <p class="hint">先選學院，再選系所。</p>
+      <form class="row" id="profile-form" autocomplete="off">
+        <label>學院<select id="pf-college"></select></label>
+        <label>系所<select id="pf-dept"></select></label>
+        <label>年級<select id="pf-grade"></select></label>
+      </form>
+      <p class="msg" id="pf-msg" role="status"></p>
+      <p class="hint" id="pf-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>學分設定</h2>
+      <p class="hint">留空表示不設定。</p>
+      <form class="row" id="grad-form" autocomplete="off">
+        <label>畢業學分（選填）<input class="num" id="an-grad" type="number" min="1" max="300" step="1" placeholder="未設定"></label>
+      </form>
+      <h3 class="card-title-sm" style="margin-top:12px">每學期學分上限</h3>
+      <div id="limit-grid" class="limit-grid"></div>
+      <p class="msg" id="p-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2>通識與外語</h2>
+      <label class="hint" style="display:flex;flex-direction:row;gap:8px;align-items:center;margin:0">
+        <input type="checkbox" id="set-foreign">
+        外語領域（英文課）計入通識
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>及格風險門檻</h2>
+      <p class="hint">預設為注意 70、警告 85。</p>
+      <form class="row" id="risk-form" autocomplete="off">
+        <label>注意（需要分數超過）<input class="num" id="r-watch" type="number" min="0" max="100" step="1"></label>
+        <label>警告（需要分數超過）<input class="num" id="r-danger" type="number" min="0" max="100" step="1"></label>
+        <button class="btn ghost small" id="r-reset" type="button">恢復預設</button>
+      </form>
+      <p class="msg" id="r-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2>清空所有資料</h2>
+      <p class="hint">課程、成績、目標與設定都會被刪除，無法復原。</p>
+      <button class="btn danger" id="clear-all" type="button">清空所有資料</button>
+    </div>
+  </section>
+
+  <!-- ============ 目標分數與方案比較（US-004） ============ -->
+  <section class="panel" id="panel-target" data-group="grades" data-sub="target">
+    <div class="card">
+      <h2>目標分數與方案比較</h2>
+      <p class="hint">比較最多 3 種權重方案。</p>
+      <form class="row" id="target-form" autocomplete="off">
+        <label>目標總分<input class="num" id="t-target" type="number" min="0" max="100" step="1" value="90"></label>
+      </form>
+      <div style="margin-top:12px;overflow-x:auto">
+        <table>
+          <thead><tr id="t-head"></tr></thead>
+          <tbody id="t-rows"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" id="t-add-item" type="button">＋ 項目</button>
+        <button class="btn small" id="t-compare" type="button">比較方案</button>
+      </div>
+      <p class="msg" id="t-msg" role="status"></p>
+      <div id="t-result"></div>
+    </div>
+  </section>
+</main>
+
+
+</div>
+</div>
+
+<!-- 核心邏輯（純 JavaScript，與 Node 測試共用；載入順序重要） -->
+<script src="../core/student.js"></script>
+<script src="../core/credits.js"></script>
+<script src="../core/grades.js"></script>
+<script src="../core/lookup.js"></script>
+<script src="../core/targets.js"></script>
+<script src="../core/risk.js"></script>
+<script src="../core/catalog.js"></script>
+<script src="../core/planner.js"></script>
+<script src="../core/analysis.js"></script>
+<script src="../core/timetable.js"></script>
+<script src="../core/demo.js"></script>
+<script src="../core/sample.js"></script>
+<!-- 前端模組（一般 script，依序載入；命名空間見 js/app.js） -->
+<script src="js/app.js"></script>
+<script src="js/lib/dom.js"></script>
+<script src="js/state.js"></script>
+<script src="js/ui/nav.js"></script>
+<script src="js/ui/courses.js"></script>
+<script src="js/ui/timetable.js"></script>
+<script src="js/ui/overview.js"></script>
+<script src="js/ui/planner.js"></script>
+<script src="js/ui/risk.js"></script>
+<script src="js/ui/target.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/ui/onboarding.js"></script>
+<script src="js/ui/samples.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

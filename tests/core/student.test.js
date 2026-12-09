@@ -29,12 +29,21 @@ test('課程年級對應：5、6 年級沿用四年級，其他年級不變', ()
   assert.equal(S.curriculumGrade(''), null);
 });
 
-test('低修下限：1–3 年級 10、4 年級 9；延長修業為 null（不提醒）', () => {
-  assert.equal(S.minCreditsFor('1'), 10);
-  assert.equal(S.minCreditsFor('3'), 10);
+test('低修下限（預設）：1–3 年級 12、4 年級 9；延長修業為 null（不提醒）', () => {
+  assert.equal(S.minCreditsFor('1'), 12);
+  assert.equal(S.minCreditsFor('3'), 12);
   assert.equal(S.minCreditsFor('4'), 9);
   assert.equal(S.minCreditsFor('5'), null);
   assert.equal(S.minCreditsFor('6'), null);
+});
+
+test('預設畢業學分 128；每學期上限預設 25（一至六年級上下學期）', () => {
+  assert.equal(S.DEFAULT_GRAD_CREDITS, 128);
+  const d = S.defaultSemesterLimits();
+  assert.equal(Object.keys(d).length, 12);
+  assert.equal(d['1-1'], 25);
+  assert.equal(d['4-2'], 25);
+  assert.equal(d['6-2'], 25);
 });
 
 test('學期代碼可解析到六年級（五、六年級為延長修業）', () => {
@@ -64,7 +73,7 @@ test('延長修業學期的低修下限不提醒，但有課的學期會說明�
 test('大學部一年級學分不足仍會提醒（既有規則不受影響）', () => {
   const courses = [{ name: '課', category: '必修', credits: 3, term: '1-1', deptCode: 'X' }];
   const w = P.warnings(courses, null, { grade: '1' });
-  assert.ok(w.some((m) => m.includes('低於 1 年級下限 10 學分')));
+  assert.ok(w.some((m) => m.includes('低於 1 年級下限 12 學分')));
 });
 
 test('學分總覽：修課學期數與學期總數依實際顯示的學期計算', () => {

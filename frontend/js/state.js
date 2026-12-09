@@ -95,10 +95,16 @@
   var S = App.state = {
     KEYS: KEYS,
 
-    settings: Object.assign(
-      { countForeignLanguageAsGeneralEd: true, riskWatch: 70, riskDanger: 85, profileGrade: '' },
-      dom.load(KEYS.settings, {})
-    ),
+    settings: (function () {
+      var saved = dom.load(KEYS.settings, {});
+      var s = Object.assign(
+        { countForeignLanguageAsGeneralEd: true, riskWatch: 70, riskDanger: 85, profileGrade: '', gradCredits: window.StudentCore.DEFAULT_GRAD_CREDITS },
+        saved
+      );
+      // 每學期上限：預設 25；使用者已設定（含清空為 null）的學期以使用者的值為準
+      s.semesterLimits = Object.assign(window.StudentCore.defaultSemesterLimits(), saved.semesterLimits || {});
+      return s;
+    })(),
     courses: dom.load(KEYS.courses, []),
     grades: dom.load(KEYS.grades, null) || {
       passLine: 60,

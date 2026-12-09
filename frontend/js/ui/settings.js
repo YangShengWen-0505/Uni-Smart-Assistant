@@ -71,6 +71,8 @@
   function initProfile() {
     pfEnroll = document.getElementById('pf-enroll');
     pfEnroll.addEventListener('change', saveEnroll);
+    // 按 Enter 不要讓表單送出（否則整頁重新載入，又會跳出教學）
+    document.getElementById('profile-form').addEventListener('submit', function (e) { e.preventDefault(); saveEnroll(); });
     fillProfile();
   }
 

@@ -101,8 +101,9 @@
         { countForeignLanguageAsGeneralEd: true, riskWatch: 70, riskDanger: 85, profileGrade: '', gradCredits: window.StudentCore.DEFAULT_GRAD_CREDITS },
         saved
       );
-      // 每學期上限：預設 25；使用者已設定（含清空為 null）的學期以使用者的值為準
+      // 每學期上限預設 25、下限預設年級規定；使用者已設定（含清空為 null）的學期以使用者的值為準
       s.semesterLimits = Object.assign(window.StudentCore.defaultSemesterLimits(), saved.semesterLimits || {});
+      s.semesterMins = Object.assign(window.StudentCore.defaultSemesterMins(), saved.semesterMins || {});
       return s;
     })(),
     courses: dom.load(KEYS.courses, []),

@@ -46,6 +46,15 @@ test('預設畢業學分 128；每學期上限預設 25（一至六年級上下�
   assert.equal(d['6-2'], 25);
 });
 
+test('預設學期下限：1–3 年級 12、4 年級 9（上下學期皆有值）', () => {
+  const m = S.defaultSemesterMins();
+  assert.equal(Object.keys(m).length, 8);
+  assert.equal(m['1-1'], 12);
+  assert.equal(m['3-2'], 12);
+  assert.equal(m['4-1'], 9);
+  assert.equal(m['5-1'], undefined);
+});
+
 test('學期代碼可解析到六年級（五、六年級為延長修業）', () => {
   assert.equal(L.gradeOfTerm('5-1'), '5');
   assert.equal(L.gradeOfTerm('6-2'), '6');

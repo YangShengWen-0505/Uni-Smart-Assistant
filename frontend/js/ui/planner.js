@@ -43,44 +43,50 @@
   }
 
   /**
-   * 設定頁：每學期一個輸入框，寫入 S.settings[storeKey][學期 key]（US-005，v1.20 起逐學期設定）
-   * @param {string} gridId 容器 id
-   * @param {string} storeKey 設定欄位名稱
-   * @param {function} parse 解析輸入值（PC.parseLimit 或 PC.parseMin）
-   * @param {string} suffix aria-label 後綴
-   * @param {function} placeholderFor 學期 key → 空白時顯示的文字
+   * 設定頁：依年級列出各學期的學分下限與上限（寫入 S.settings.semesterMins / semesterLimits，key 為「年-學期」）。
+   * 空白表示未設定（下限沿用年級預設，上限不限制）。
    */
-  function renderTermGrid(gridId, storeKey, parse, suffix, placeholderFor) {
-    var grid = document.getElementById(gridId);
-    grid.textContent = '';
-    PC.termsFor(S.courses, { grade: S.profileGrade() }).forEach(function (term) {
-      var cur = (S.settings[storeKey] || {})[term.key];
-      var inp = el('input', { className: 'num', type: 'number', min: '1', max: '40', step: '1', placeholder: placeholderFor(term.key), 'aria-label': term.label + suffix });
-      if (cur !== null && cur !== undefined) inp.value = cur;
-      inp.addEventListener('input', function () {
-        var parsed = parse(inp.value);
-        if (parsed.error) { setMsg(document.getElementById('p-msg'), term.label + '：' + parsed.error, true); return; }
-        S.settings[storeKey] = S.settings[storeKey] || {};
-        S.settings[storeKey][term.key] = parsed.value;
-        S.saveSettings();
-        setMsg(document.getElementById('p-msg'), '');
-        render();
-        App.ui.overview.render();
+  function renderTermTable() {
+    var box = document.getElementById('term-table');
+    box.textContent = '';
+    var years = {};
+    PC.termsFor(S.courses, { grade: S.profileGrade() }).forEach(function (t) {
+      years[t.key.split('-')[0]] = true;
+    });
+
+    ['年級', '上學期下限', '上學期上限', '下學期下限', '下學期上限'].forEach(function (h) {
+      box.appendChild(el('div', { className: 'term-th', text: h }));
+    });
+
+    Object.keys(years).sort().forEach(function (year) {
+      var yearName = window.StudentCore.gradeLabel(year);
+      box.appendChild(el('div', { className: 'term-year', text: yearName }));
+      ['1', '2'].forEach(function (sem) {
+        var key = year + '-' + sem;
+        var semName = sem === '1' ? '上學期' : '下學期';
+        box.appendChild(termInput(key, 'semesterMins', PC.parseMin, yearName + semName + '學分下限'));
+        box.appendChild(termInput(key, 'semesterLimits', PC.parseLimit, yearName + semName + '學分上限'));
       });
-      grid.appendChild(el('label', { className: 'limit-cell' }, [el('span', { text: term.label }), inp]));
     });
   }
 
-  function renderLimits() {
-    renderTermGrid('limit-grid', 'semesterLimits', PC.parseLimit, ' 學分上限', function () { return '未設定'; });
-  }
-
-  function renderMins() {
-    renderTermGrid('min-grid', 'semesterMins', PC.parseMin, ' 學分下限', function (key) {
-      var g = PC.minCreditsForGrade(key.split('-')[0]);
-      return g === null ? '未設定' : '預設 ' + g;
+  /** 一個學期的輸入框（空白為未設定） */
+  function termInput(key, storeKey, parse, ariaLabel) {
+    var cur = (S.settings[storeKey] || {})[key];
+    var inp = el('input', { className: 'num', type: 'number', min: '1', max: '40', step: '1', placeholder: '未設定', 'aria-label': ariaLabel });
+    if (cur !== null && cur !== undefined) inp.value = cur;
+    inp.addEventListener('input', function () {
+      var parsed = parse(inp.value);
+      if (parsed.error) { setMsg(document.getElementById('p-msg'), ariaLabel + '：' + parsed.error, true); return; }
+      S.settings[storeKey] = S.settings[storeKey] || {};
+      S.settings[storeKey][key] = parsed.value;
+      S.saveSettings();
+      setMsg(document.getElementById('p-msg'), '');
+      render();
+      App.ui.overview.render();
     });
+    return inp;
   }
 
-  App.ui.planner = { render: render, renderLimits: renderLimits, renderMins: renderMins };
+  App.ui.planner = { render: render, renderTermTable: renderTermTable };
 })(window.App);

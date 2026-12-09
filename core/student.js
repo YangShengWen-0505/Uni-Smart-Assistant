@@ -1,7 +1,7 @@
 /*
  * 年級規則（純邏輯，不含 DOM、不含網路）（v1.9）
  * 讓大學部各年級都能順利使用所有功能：
- *   - 一至四年級：維持原本規則（低修下限 1–3 年級 10 學分、4 年級 9 學分）
+ *   - 一至四年級：預設低修下限 1–3 年級 12 學分、4 年級 9 學分（使用者指定）；每學期上限預設 25 學分；畢業學分預設 128
  *   - 延長修業（五年級以上）：沒有對應的開課資料，沿用四年級的必修與開課資料（假設 A-010）；
  *     低修下限在教務系統「注意事項」中沒有規定，因此不做下限提醒
  * 只支援大學部（研究所不在範圍內）。
@@ -47,21 +47,41 @@
     return EXTENDED_GRADES[g] ? '4' : g;
   }
 
+  /** 預設畢業學分（使用者指定） */
+  var DEFAULT_GRAD_CREDITS = 128;
+
+  /** 預設每學期學分上限（使用者指定：1–4 年級皆為 25） */
+  var DEFAULT_SEMESTER_MAX = 25;
+
   /**
-   * 每學期總修學分下限（低修）。來源：教務系統查詢頁「注意事項」：
-   * 「每學期總修學分不可低於下限(低修)，1至3年級下限為10學分，4年級下限為9學分。」
+   * 每學期總修學分下限（低修）。預設值（使用者指定）：1–3 年級 12 學分、4 年級 9 學分。
+   * 注意：114 學年度新生手冊引用的學生選課規則寫 1–3 年級為 10 學分，尚待確認。
    * 延長修業（5 年級以上）沒有對應規定，回傳 null（不做下限提醒）。
    */
   function minCreditsFor(grade) {
     var g = String(grade);
-    if (g === '1' || g === '2' || g === '3') return 10;
+    if (g === '1' || g === '2' || g === '3') return 12;
     if (g === '4') return 9;
     return null;
   }
 
+  /** 低修規定的簡短說明（給提醒文字用） */
+  function minCreditsRuleShort() {
+    return '1–3 年級 12 學分、4 年級 9 學分';
+  }
+
   /** 低修規定的說明文字（給使用者看） */
   function minCreditsRuleText() {
-    return '1–3 年級 10 學分、4 年級 9 學分；延長修業（5 年級以上）尚未收錄規定';
+    return minCreditsRuleShort() + '；延長修業（5 年級以上）尚未收錄規定';
+  }
+
+  /** 預設的每學期上限：一至六年級、上下學期皆為 DEFAULT_SEMESTER_MAX（key 為 "年-學期"） */
+  function defaultSemesterLimits() {
+    var out = {};
+    ['1', '2', '3', '4', '5', '6'].forEach(function (y) {
+      ['1', '2'].forEach(function (t) { out[y + '-' + t] = DEFAULT_SEMESTER_MAX; });
+    });
+    return out;
   }
 
   /**
@@ -112,6 +132,10 @@
     isValidGrade: isValidGrade,
     curriculumGrade: curriculumGrade,
     minCreditsFor: minCreditsFor,
+    minCreditsRuleShort: minCreditsRuleShort,
+    defaultSemesterLimits: defaultSemesterLimits,
+    DEFAULT_GRAD_CREDITS: DEFAULT_GRAD_CREDITS,
+    DEFAULT_SEMESTER_MAX: DEFAULT_SEMESTER_MAX,
     minCreditsRuleText: minCreditsRuleText,
     academicYearOf: academicYearOf,
     semesterOf: semesterOf,

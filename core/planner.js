@@ -175,7 +175,7 @@
       }
       if (t.belowMin) {
         out.push(t.label + ' 學分 ' + t.credits + '，低於 ' + t.grade + ' 年級下限 ' + t.minCredits +
-          ' 學分（低修規定：1–3 年級 10 學分、4 年級 9 學分）。');
+          ' 學分（低修規定：' + StudentCore.minCreditsRuleShort() + '）。');
       }
     });
 

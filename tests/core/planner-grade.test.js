@@ -9,22 +9,22 @@ const mk = (name, deptCode, term, opts = {}) => Object.assign({
   name, deptCode, category: '必修', credits: 3, term, lookupKey: deptCode + '|' + name, grade: '',
 }, opts);
 
-test('低修下限：1–3 年級 10 學分、4 年級 9 學分', () => {
-  assert.equal(P.minCreditsForGrade('1'), 10);
-  assert.equal(P.minCreditsForGrade('3'), 10);
+test('低修下限（預設）：1–3 年級 12 學分、4 年級 9 學分', () => {
+  assert.equal(P.minCreditsForGrade('1'), 12);
+  assert.equal(P.minCreditsForGrade('3'), 12);
   assert.equal(P.minCreditsForGrade('4'), 9);
 });
 
 test('低修提醒：某學期有課但低於該年級下限才提醒；沒有課的學期不提醒', () => {
   const courses = [mk('A', 'TEBXB', '1-1', { credits: 3 }), mk('B', 'TEBXB', '4-1', { credits: 8 })];
   const w = P.warnings(courses, null, { deptCode: 'TEBXB' });
-  assert.ok(w.some((m) => m.includes('一上 學分 3，低於 1 年級下限 10 學分')));
+  assert.ok(w.some((m) => m.includes('一上 學分 3，低於 1 年級下限 12 學分')));
   assert.ok(w.some((m) => m.includes('四上 學分 8，低於 4 年級下限 9 學分')));
   assert.ok(!w.some((m) => m.includes('一下')), '一下沒有課，不提醒');
 });
 
 test('低修提醒：達到下限時不提醒', () => {
-  const courses = [mk('A', 'TEBXB', '1-1', { credits: 10 })];
+  const courses = [mk('A', 'TEBXB', '1-1', { credits: 12 })];
   const w = P.warnings(courses, null, { deptCode: 'TEBXB' });
   assert.ok(!w.some((m) => m.includes('低於')));
 });

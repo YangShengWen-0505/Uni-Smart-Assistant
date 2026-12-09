@@ -10,6 +10,9 @@
 
   var ui = App.ui;
 
+  // 所有表單都不讓瀏覽器真的送出（送出會整頁重新載入，回到剛開網站的狀態）
+  document.addEventListener('submit', function (e) { e.preventDefault(); });
+
   // 依入學學年重算目前年級（每學年自動升級），之後各頁都用這個年級
   App.state.syncGradeFromEnroll();
 

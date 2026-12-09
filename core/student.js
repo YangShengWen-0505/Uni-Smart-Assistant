@@ -75,6 +75,15 @@
     return minCreditsRuleShort() + '；延長修業（5 年級以上）尚未收錄規定';
   }
 
+  /** 預設的每學期下限：一至四年級依年級規定（1–3 為 12、4 為 9）；延長修業沒有預設 */
+  function defaultSemesterMins() {
+    var out = {};
+    ['1', '2', '3', '4'].forEach(function (y) {
+      ['1', '2'].forEach(function (t) { out[y + '-' + t] = minCreditsFor(y); });
+    });
+    return out;
+  }
+
   /** 預設的每學期上限：一至六年級、上下學期皆為 DEFAULT_SEMESTER_MAX（key 為 "年-學期"） */
   function defaultSemesterLimits() {
     var out = {};
@@ -134,6 +143,7 @@
     minCreditsFor: minCreditsFor,
     minCreditsRuleShort: minCreditsRuleShort,
     defaultSemesterLimits: defaultSemesterLimits,
+    defaultSemesterMins: defaultSemesterMins,
     DEFAULT_GRAD_CREDITS: DEFAULT_GRAD_CREDITS,
     DEFAULT_SEMESTER_MAX: DEFAULT_SEMESTER_MAX,
     minCreditsRuleText: minCreditsRuleText,

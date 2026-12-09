@@ -74,13 +74,13 @@
         el('td', { text: c.name }),
         el('td', { text: view.category + domainText }),
         el('td', { className: 'num', text: String(view.credits) }),
-        el('td', {}, [delBtn])
+        el('td', { className: 'num' }, [delBtn])
       ]));
     });
     list.appendChild(el('table', {}, [
       el('thead', {}, [el('tr', {}, [
         el('th', { text: '課程' }), el('th', { text: '類別' }),
-        el('th', { className: 'num', text: '學分' }), el('th', { text: '' })
+        el('th', { className: 'num', text: '學分' }), el('th', { className: 'num', text: '' })
       ])]),
       tbody
     ]));

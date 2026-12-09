@@ -86,26 +86,6 @@
     ]));
   }
 
-  /** 各類別學分占比（學分占比依「外語計入通識」設定歸類，Q-08） */
-  function renderBars() {
-    var s = CC.summarizeCredits(S.courses.map(function (c) {
-      var v = S.courseView(c);
-      return { name: c.name, credits: v.credits, category: v.category };
-    }));
-    document.getElementById('total-line').textContent = '總計 ' + s.total + ' 學分';
-    var box = document.getElementById('category-bars');
-    box.textContent = '';
-    s.byCategory.forEach(function (row) {
-      box.appendChild(el('div', { className: 'cat-row' }, [
-        el('div', { className: 'cat-name', text: row.category }),
-        el('div', { className: 'bar', role: 'img', 'aria-label': row.category + ' ' + row.percent + '%' }, [
-          el('span', { style: 'width:' + row.percent + '%' })
-        ]),
-        el('div', { className: 'cat-num', text: row.credits + ' 學分 · ' + row.percent + '%' })
-      ]));
-    });
-  }
-
   function init() {
     // 類別選單
     var catSelect = document.getElementById('c-cat');
@@ -219,5 +199,5 @@
     });
   }
 
-  App.ui.courses = { init: init, render: render, renderBars: renderBars };
+  App.ui.courses = { init: init, render: render };
 })(window.App);

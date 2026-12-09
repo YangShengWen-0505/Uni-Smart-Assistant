@@ -42,19 +42,26 @@
     }
   }
 
-  /** 設定頁：列出目前可用的學期，每學期一個上限輸入框（US-005，v1.20 起逐學期設定） */
-  function renderLimits() {
-    var grid = document.getElementById('limit-grid');
+  /**
+   * 設定頁：每學期一個輸入框，寫入 S.settings[storeKey][學期 key]（US-005，v1.20 起逐學期設定）
+   * @param {string} gridId 容器 id
+   * @param {string} storeKey 設定欄位名稱
+   * @param {function} parse 解析輸入值（PC.parseLimit 或 PC.parseMin）
+   * @param {string} suffix aria-label 後綴
+   * @param {function} placeholderFor 學期 key → 空白時顯示的文字
+   */
+  function renderTermGrid(gridId, storeKey, parse, suffix, placeholderFor) {
+    var grid = document.getElementById(gridId);
     grid.textContent = '';
     PC.termsFor(S.courses, { grade: S.profileGrade() }).forEach(function (term) {
-      var cur = (S.settings.semesterLimits || {})[term.key];
-      var inp = el('input', { className: 'num', type: 'number', min: '1', max: '40', step: '1', placeholder: '未設定', 'aria-label': term.label + ' 學分上限' });
+      var cur = (S.settings[storeKey] || {})[term.key];
+      var inp = el('input', { className: 'num', type: 'number', min: '1', max: '40', step: '1', placeholder: placeholderFor(term.key), 'aria-label': term.label + suffix });
       if (cur !== null && cur !== undefined) inp.value = cur;
       inp.addEventListener('input', function () {
-        var parsed = PC.parseLimit(inp.value);
+        var parsed = parse(inp.value);
         if (parsed.error) { setMsg(document.getElementById('p-msg'), term.label + '：' + parsed.error, true); return; }
-        S.settings.semesterLimits = S.settings.semesterLimits || {};
-        S.settings.semesterLimits[term.key] = parsed.value;
+        S.settings[storeKey] = S.settings[storeKey] || {};
+        S.settings[storeKey][term.key] = parsed.value;
         S.saveSettings();
         setMsg(document.getElementById('p-msg'), '');
         render();
@@ -64,5 +71,16 @@
     });
   }
 
-  App.ui.planner = { render: render, renderLimits: renderLimits };
+  function renderLimits() {
+    renderTermGrid('limit-grid', 'semesterLimits', PC.parseLimit, ' 學分上限', function () { return '未設定'; });
+  }
+
+  function renderMins() {
+    renderTermGrid('min-grid', 'semesterMins', PC.parseMin, ' 學分下限', function (key) {
+      var g = PC.minCreditsForGrade(key.split('-')[0]);
+      return g === null ? '未設定' : '預設 ' + g;
+    });
+  }
+
+  App.ui.planner = { render: render, renderLimits: renderLimits, renderMins: renderMins };
 })(window.App);

@@ -68,6 +68,7 @@
     var ui = App.ui;
     ui.courses.render();
     ui.planner.renderLimits();
+    ui.planner.renderMins();
     ui.planner.render();
     ui.overview.render();
     if (ui.gradebook) ui.gradebook.render();

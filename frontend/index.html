@@ -70,6 +70,7 @@
     <button type="button" data-tab="courses"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>修課</span></button>
     <button type="button" data-tab="grades"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>成績</span></button>
     <button type="button" data-tab="graduate"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span>畢業</span></button>
+    <button type="button" data-tab="advice"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>規劃</span></button>
     <button type="button" data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg><span>設定</span></button>
   </nav>
   <div id="sample-group">
@@ -139,15 +140,6 @@
     </div>
 
     <div class="card">
-      <h2>下學期規劃建議</h2>
-      <p class="hint">依剩餘學分與各類別、通識的缺口，建議這一學期優先修哪些類別。預設為第一個尚未規劃的學期，可以改選。</p>
-      <form class="row" id="advice-form" autocomplete="off">
-        <label>規劃學期<select id="advice-term"></select></label>
-      </form>
-      <div id="an-advice" style="margin-top:8px"></div>
-    </div>
-
-    <div class="card">
       <h2>提醒</h2>
       <div id="an-warn"></div>
     </div>
@@ -201,6 +193,18 @@
       <h2>畢業條件檢查</h2>
       <p class="hint">逐項檢查總學分、類別目標與通識架構。未設定的項目不判斷，請先在「設定」頁設定畢業學分。體育、服務學習與系所必修清單尚未收錄。</p>
       <div id="an-checklist"></div>
+    </div>
+  </section>
+
+  <!-- ============ 規劃：下學期規劃建議，由總覽移入 ============ -->
+  <section class="panel" id="panel-advice" data-group="advice">
+    <div class="card">
+      <h2>下學期規劃建議</h2>
+      <p class="hint">依剩餘學分與各類別、通識的缺口，建議這一學期優先修哪些類別。預設為第一個尚未規劃的學期，可以改選。</p>
+      <form class="row" id="advice-form" autocomplete="off">
+        <label>規劃學期<select id="advice-term"></select></label>
+      </form>
+      <div id="an-advice" style="margin-top:8px"></div>
     </div>
   </section>
 

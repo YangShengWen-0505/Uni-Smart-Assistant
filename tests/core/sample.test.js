@@ -11,11 +11,11 @@ const TargetCore = require('../../core/targets.js');
 const AnalysisCore = require('../../core/analysis.js');
 const catalog = require(path.join(__dirname, '..', '..', 'data', 'catalog.json'));
 
-/** 把範例的目標資料轉成 TargetCore.compareSchemes 需要的方案格式 */
+/** 把範例的目標資料轉成 TargetCore.compareSchemes 需要的方案格式（權重一組，分數依方案） */
 function schemesOf(target) {
   return target.schemeNames.map((name, j) => ({
     name,
-    items: target.items.map((it) => ({ name: it.name, weight: it.weights[j], score: it.score }))
+    items: target.items.map((it) => ({ name: it.name, weight: it.weight, score: it.scores[j] }))
   }));
 }
 
@@ -80,16 +80,17 @@ test('角色 A：期中 20，期末需要分數進入「注意」等級', () => 
   assert.equal(risk.level, 'watch');
 });
 
-test('角色 B：期中 80，及格風險安全；目標 90 的三種方案為 94／96／92', () => {
+test('角色 B：期中 80，及格風險安全；目標 90，三個方案的已知分數相同，期末需要 94 分', () => {
   const r = SampleCore.buildExample(catalog, 'B');
   assert.deepEqual(r.grades.items.map((i) => i.score), ['80', '', '100']);
   const risk = RiskCore.assessRisk(r.grades.items, r.grades.passLine);
   assert.equal(risk.level, 'safe');
   assert.equal(r.target.target, 90);
   assert.equal(r.target.schemeNames.length, 3);
-  assert.deepEqual(r.target.items.map((i) => i.score), ['80', '', '100']);
+  assert.deepEqual(r.target.items.map((i) => i.weight), [30, 60, 10]);
+  assert.deepEqual(r.target.items.map((i) => i.scores[0]), ['80', '', '100']);
   const cmp = TargetCore.compareSchemes(schemesOf(r.target), r.target.target);
-  assert.deepEqual(cmp.results.map((x) => x.neededAvg), [94, 96, 92]);
+  assert.deepEqual(cmp.results.map((x) => x.neededAvg), [94, 94, 94]);
 });
 
 test('角色 A：目標 60，方案 A 需要 74 分，與及格風險的「注意」一致', () => {

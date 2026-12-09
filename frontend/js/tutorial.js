@@ -541,7 +541,7 @@
         ],
         mount: function (frame) {
           frame.setActive(2);
-          // 與「目標與方案」頁相同：目標總分、項目表（已取得分數＋各方案權重＋刪除）、按鈕；結果為逐行的色塊
+          // 與「目標與方案」頁相同：目標總分、項目表（權重一欄＋每方案的分數＋刪除）、按鈕；結果為逐行的色塊
           var SVG_NS = 'http://www.w3.org/2000/svg';
           function icon(name) {
             var s = document.createElementNS(SVG_NS, 'svg');
@@ -552,10 +552,9 @@
             s.appendChild(u);
             return s;
           }
-          var SHOWN_SCORES = ['80', '', '100'];
           var target = h('span', 'tut-input');
           var headRow = h('tr');
-          ['項目', '已取得分數'].concat(DC.SCHEMES.map(function (s) { return s.name; })).concat(['']).forEach(function (x) {
+          ['項目', '權重 %'].concat(DC.SCHEMES.map(function (s) { return s.name; })).concat(['']).forEach(function (x) {
             headRow.appendChild(h('th', null, x));
           });
           var thead = kids(h('thead'), [headRow]);
@@ -563,12 +562,13 @@
           DC.ITEM_NAMES.forEach(function (name, i) {
             var cells = [
               h('td', null, name),
-              kids(h('td'), [h('span', 'tut-input')])
+              kids(h('td'), [h('span', 'tut-input', String(DC.DEMO_WEIGHTS[i]))])
             ];
-            cells[1].firstChild.textContent = SHOWN_SCORES[i] === '' ? '未輸入' : SHOWN_SCORES[i];
-            if (SHOWN_SCORES[i] === '') cells[1].firstChild.classList.add('ph');
             DC.SCHEMES.forEach(function (s) {
-              cells.push(kids(h('td'), [h('span', 'tut-input', String(s.weights[i]))]));
+              var v = s.scores[i];
+              var cell = kids(h('td'), [h('span', 'tut-input', v === '' ? '未輸入' : String(v))]);
+              if (v === '') cell.firstChild.classList.add('ph');
+              cells.push(cell);
             });
             cells.push(kids(h('td'), [tbtn('刪除', 'tut-btn danger')]));
             tbody.appendChild(kids(h('tr'), cells));

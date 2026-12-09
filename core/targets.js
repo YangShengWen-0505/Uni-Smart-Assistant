@@ -4,7 +4,7 @@
  * 同時供瀏覽器（frontend/index.html）與 Node 測試（tests/）使用。
  *
  * 計算沿用 core/grades.js 的 requiredScore（把「及格線」當成「目標分數」）。
- * 每個方案有自己的權重，分數共用。
+ * 權重由呼叫端傳入（整份表一組）；每個方案的分數不同，留空的項目即為要計算的目標。
  */
 (function (root) {
   'use strict';

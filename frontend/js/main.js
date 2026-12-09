@@ -10,6 +10,9 @@
 
   var ui = App.ui;
 
+  // 依入學學年重算目前年級（每學年自動升級），之後各頁都用這個年級
+  App.state.syncGradeFromEnroll();
+
   ui.nav.init();
   ui.courses.init();
   ui.overview.init();

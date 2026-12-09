@@ -64,13 +64,60 @@
     return '1–3 年級 10 學分、4 年級 9 學分；延長修業（5 年級以上）尚未收錄規定';
   }
 
+  /**
+   * 學年（民國）：8 月起算為新學年，因此 2026/12 屬 115 學年、2027/3 也屬 115 學年。
+   * @param {Date} date
+   */
+  function academicYearOf(date) {
+    var y = date.getFullYear();
+    var m = date.getMonth() + 1;
+    return (m >= 8 ? y : y - 1) - 1911;
+  }
+
+  /** 學期：8 月至隔年 1 月為上學期（'1'），2 月至 7 月為下學期（'2'） */
+  function semesterOf(date) {
+    var m = date.getMonth() + 1;
+    return (m >= 8 || m === 1) ? '1' : '2';
+  }
+
+  /**
+   * 入學學年（民國，例如 114）是否有效：整數、不早於 80 學年、不晚於目前學年。
+   * 空白回傳 false（由呼叫端決定是否允許未設定）。
+   */
+  function isValidEnrollYear(enrollYear, date) {
+    if (enrollYear === '' || enrollYear === null || enrollYear === undefined) return false;
+    var n = Number(enrollYear);
+    return Number.isInteger(n) && n >= 80 && n <= academicYearOf(date);
+  }
+
+  /**
+   * 由入學學年推算目前年級：目前學年 − 入學學年 + 1。
+   * 六年級以上一律視為「六年級」（與 GRADES 清單一致）。無效入學學年回傳 null。
+   */
+  function gradeFromEnrollYear(enrollYear, date) {
+    if (!isValidEnrollYear(enrollYear, date)) return null;
+    var g = academicYearOf(date) - Number(enrollYear) + 1;
+    return String(Math.min(Math.max(g, 1), 6));
+  }
+
+  /** 目前學期的代碼（與課程的 term 相同格式，例如 '2-1'）；無效入學學年回傳 null */
+  function currentTermKey(enrollYear, date) {
+    var g = gradeFromEnrollYear(enrollYear, date);
+    return g ? g + '-' + semesterOf(date) : null;
+  }
+
   var api = {
     gradeOptions: gradeOptions,
     gradeLabel: gradeLabel,
     isValidGrade: isValidGrade,
     curriculumGrade: curriculumGrade,
     minCreditsFor: minCreditsFor,
-    minCreditsRuleText: minCreditsRuleText
+    minCreditsRuleText: minCreditsRuleText,
+    academicYearOf: academicYearOf,
+    semesterOf: semesterOf,
+    isValidEnrollYear: isValidEnrollYear,
+    gradeFromEnrollYear: gradeFromEnrollYear,
+    currentTermKey: currentTermKey
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

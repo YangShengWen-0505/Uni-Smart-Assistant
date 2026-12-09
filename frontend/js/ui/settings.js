@@ -40,7 +40,7 @@
   }
 
   // ---------- 我的學院、系所與年級 ----------
-  var pfCollege, pfDept, pfGrade;
+  var pfCollege, pfDept, pfEnroll;
 
   function hasOption(sel, value) {
     return Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
@@ -59,16 +59,6 @@
       pfDept.appendChild(el('option', { value: d.code, text: d.name }));
     });
     pfDept.value = hasOption(pfDept, S.settings.profileDept) ? S.settings.profileDept : '';
-  }
-
-  /** 依年級規則填入年級選單（v1.9）；value 不在清單中時清空 */
-  function fillGradeSelect(sel, firstLabel, value) {
-    sel.textContent = '';
-    sel.appendChild(el('option', { value: '', text: firstLabel }));
-    SC.gradeOptions().forEach(function (g) {
-      sel.appendChild(el('option', { value: g.value, text: g.label }));
-    });
-    sel.value = value && SC.isValidGrade(value) ? String(value) : '';
   }
 
   /** v1.9：延長修業的補充說明（沿用的課程資料、低修規定未收錄） */
@@ -103,7 +93,7 @@
       pfDept.textContent = '';
       pfDept.appendChild(el('option', { value: '', text: '（需要離線版才能選擇學院與系所）' }));
     }
-    fillGradeSelect(pfGrade, '未設定', S.settings.profileGrade);
+    pfEnroll.value = S.settings.enrollYear ? String(S.settings.enrollYear) : '';
     renderProfileNote();
   }
 
@@ -115,13 +105,32 @@
       fillDeptOptions(S.settings.profileCollege);
     }
     S.settings.profileDept = pfDept.value;
-    S.settings.profileGrade = pfGrade.value;
     S.saveSettings();
     setMsg(document.getElementById('pf-msg'),
       (S.settings.profileCollege ? '已設定學院' : '尚未設定學院') + '，' +
-      (S.settings.profileDept ? '已設定系所' : '尚未設定系所') + '，' +
-      (S.settings.profileGrade ? SC.gradeLabel(S.settings.profileGrade) : '尚未設定年級') +
-      '。');
+      (S.settings.profileDept ? '已設定系所' : '尚未設定系所') + '。');
+    renderProfileNote();
+    S.refreshCredits();
+  }
+
+  /** 入學學年（民國）：有效則儲存並推算目前年級；留空則清除 */
+  function saveEnroll() {
+    var msg = document.getElementById('pf-msg');
+    var v = pfEnroll.value.trim();
+    if (v === '') {
+      S.settings.enrollYear = null;
+      S.settings.profileGrade = '';
+    } else if (!SC.isValidEnrollYear(v, new Date())) {
+      setMsg(msg, '入學學年請輸入民國年（80 以上，且不晚於目前學年），例如 114。', true);
+      return;
+    } else {
+      S.settings.enrollYear = Number(v);
+      S.syncGradeFromEnroll();
+    }
+    S.saveSettings();
+    setMsg(msg, S.settings.enrollYear
+      ? '已設定入學學年 ' + S.settings.enrollYear + '，目前為' + SC.gradeLabel(S.settings.profileGrade) + '。'
+      : '尚未設定入學學年。');
     renderProfileNote();
     S.refreshCredits();
   }
@@ -129,10 +138,10 @@
   function initProfile() {
     pfCollege = document.getElementById('pf-college');
     pfDept = document.getElementById('pf-dept');
-    pfGrade = document.getElementById('pf-grade');
+    pfEnroll = document.getElementById('pf-enroll');
     pfCollege.addEventListener('change', saveProfile);
     pfDept.addEventListener('change', saveProfile);
-    pfGrade.addEventListener('change', saveProfile);
+    pfEnroll.addEventListener('change', saveEnroll);
     fillProfile();
   }
 
@@ -153,5 +162,5 @@
     initForeignToggle();
   }
 
-  App.ui.settings = { init: init, fillProfile: fillProfile, fillGradeSelect: fillGradeSelect };
+  App.ui.settings = { init: init, fillProfile: fillProfile };
 })(window.App);

@@ -1,6 +1,6 @@
 /*
  * 目標分數與多方案比較（US-004，角色 B）。
- * 分數只輸入一次，最多 3 種方案各自有權重；計算來自 core/targets.js。
+ * 權重只有一組；最多 3 種方案，各自填入不同的分數（留空的項目即為要計算的目標）。計算來自 core/targets.js。
  */
 (function (App) {
   'use strict';
@@ -13,13 +13,16 @@
 
   function persist() { S.saveTarget(); }
 
-  /** 輸入表格：列為項目、欄為方案（權重）；方案名稱可改 */
+  /**
+   * 輸入表格：列為項目；「權重 %」只有一欄（整份表一組權重）；每個方案一欄，填該方案下的分數（留空＝尚未考）。
+   * 方案名稱可改。
+   */
   function renderTable() {
     var t = S.target;
     var head = document.getElementById('t-head');
     head.textContent = '';
     head.appendChild(el('th', { text: '項目' }));
-    head.appendChild(el('th', { className: 'num', text: '已取得分數' }));
+    head.appendChild(el('th', { className: 'num', text: '權重 %' }));
     t.schemeNames.forEach(function (n, j) {
       var nameIn = el('input', { className: 'name', type: 'text', value: n, maxlength: '12', 'aria-label': '方案名稱' });
       nameIn.addEventListener('input', function () { t.schemeNames[j] = nameIn.value; persist(); });
@@ -31,14 +34,14 @@
     tbody.textContent = '';
     t.items.forEach(function (it, i) {
       var nameIn = el('input', { className: 'name', type: 'text', value: it.name, maxlength: '20', 'aria-label': '項目名稱' });
-      var scoreIn = el('input', { className: 'score-input', type: 'number', min: '0', max: '100', step: '0.5', value: it.score, placeholder: '未輸入', 'aria-label': '已取得分數' });
+      var wIn = el('input', { className: 'num', type: 'number', min: '0', max: '100', step: '1', value: it.weight, 'aria-label': '權重 %' });
       nameIn.addEventListener('input', function () { it.name = nameIn.value; persist(); });
-      scoreIn.addEventListener('input', function () { it.score = scoreIn.value; persist(); });
-      var cells = [el('td', {}, [nameIn]), el('td', { className: 'num' }, [scoreIn])];
+      wIn.addEventListener('input', function () { it.weight = wIn.value; persist(); });
+      var cells = [el('td', {}, [nameIn]), el('td', { className: 'num' }, [wIn])];
       t.schemeNames.forEach(function (_, j) {
-        var wIn = el('input', { className: 'num', type: 'number', min: '0', max: '100', step: '1', value: it.weights[j], 'aria-label': '權重 %' });
-        wIn.addEventListener('input', function () { it.weights[j] = wIn.value; persist(); });
-        cells.push(el('td', { className: 'num' }, [wIn]));
+        var scoreIn = el('input', { className: 'score-input', type: 'number', min: '0', max: '100', step: '0.5', value: it.scores[j] == null ? '' : it.scores[j], placeholder: '未輸入', 'aria-label': '方案分數' });
+        scoreIn.addEventListener('input', function () { it.scores[j] = scoreIn.value; persist(); });
+        cells.push(el('td', { className: 'num' }, [scoreIn]));
       });
       var delBtn = el('button', { className: 'btn danger small', type: 'button', text: '刪除' });
       delBtn.addEventListener('click', function () {
@@ -85,7 +88,7 @@
     renderTable();
 
     document.getElementById('t-add-item').addEventListener('click', function () {
-      S.target.items.push({ name: '新項目', score: '', weights: [0, 0, 0] });
+      S.target.items.push({ name: '新項目', weight: 0, scores: S.target.schemeNames.map(function () { return ''; }) });
       persist();
       renderTable();
     });
@@ -102,7 +105,7 @@
         return {
           name: name,
           items: t.items.map(function (it) {
-            return { name: it.name, weight: it.weights[j], score: it.score };
+            return { name: it.name, weight: it.weight, score: it.scores[j] };
           })
         };
       });

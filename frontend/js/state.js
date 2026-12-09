@@ -39,6 +39,15 @@
   function profileDept() { return S.settings.profileDept || ''; }
   function profileGrade() { return S.settings.profileGrade || ''; }
 
+  /**
+   * 有入學學年時，依今天的日期重算年級（每學年自動升級）。
+   * 沒有入學學年（舊資料）時保留原本儲存的年級。
+   */
+  function syncGradeFromEnroll() {
+    var g = window.StudentCore.gradeFromEnrollYear(S.settings.enrollYear, new Date());
+    if (g) S.settings.profileGrade = g;
+  }
+
   function plannerCtx() {
     return { settings: S.settings, deptCode: profileDept(), grade: profileGrade() };
   }
@@ -71,6 +80,25 @@
     if (ui.gradebook) ui.gradebook.render();
   }
 
+  /**
+   * 目標頁資料：權重只有一組（items[].weight），每個方案各自保存分數（items[].scores[j]，留空＝尚未考）。
+   * 舊版是「分數共用、權重依方案」，這裡自動轉換，避免既有資料遺失。
+   */
+  function normalizeTarget(t) {
+    if (!t || !Array.isArray(t.items)) return t;
+    var n = (t.schemeNames || []).length || 3;
+    t.items.forEach(function (it) {
+      if (Array.isArray(it.scores)) return;
+      var shared = it.score == null ? '' : it.score;
+      it.weight = Array.isArray(it.weights) ? it.weights[0] : (it.weight == null ? 0 : it.weight);
+      it.scores = [];
+      for (var j = 0; j < n; j++) it.scores.push(shared);
+      delete it.weights;
+      delete it.score;
+    });
+    return t;
+  }
+
   var S = App.state = {
     KEYS: KEYS,
     LOCAL: LOCAL,
@@ -88,13 +116,13 @@
         { name: '出席', weight: 10, score: '' }
       ]
     },
-    target: dom.load(KEYS.target, null) || {
+    target: normalizeTarget(dom.load(KEYS.target, null)) || {
       target: 90,
       schemeNames: ['方案 A', '方案 B', '方案 C'],
       items: [
-        { name: '期中考', score: '', weights: [30, 40, 20] },
-        { name: '期末考', score: '', weights: [60, 50, 70] },
-        { name: '出席', score: '', weights: [10, 10, 10] }
+        { name: '期中考', weight: 30, scores: ['', '', ''] },
+        { name: '期末考', weight: 60, scores: ['', '', ''] },
+        { name: '出席', weight: 10, scores: ['', '', ''] }
       ]
     },
 
@@ -102,6 +130,7 @@
     saveCourses: saveCourses,
     saveGrades: saveGrades,
     saveTarget: saveTarget,
+    syncGradeFromEnroll: syncGradeFromEnroll,
 
     riskThresholds: riskThresholds,
     profileCollege: profileCollege,

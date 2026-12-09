@@ -26,17 +26,37 @@
 </svg>
 <div class="onboard" id="onboard" role="dialog" aria-modal="true" aria-labelledby="ob-title" hidden>
   <div class="onboard-card">
-    <h2 id="ob-title">先設定你的學院、系所與年級</h2>
-    <p class="hint">之後可在「設定」頁修改。</p>
+    <h2 id="ob-title">先設定你的學院、系所與入學學年</h2>
+    <p class="hint">入學學年（民國，例如 114）用來自動判斷目前的年級與學期。之後可在「設定」頁修改。</p>
     <form class="row" id="ob-form" autocomplete="off">
       <label>學院<select id="ob-college"></select></label>
       <label>系所<select id="ob-dept"></select></label>
-      <label>年級<select id="ob-grade"></select></label>
+      <label>入學學年（民國）<input class="num" id="ob-enroll" type="number" inputmode="numeric" min="80" step="1" placeholder="例如 114"></label>
     </form>
     <p class="msg" id="ob-msg" role="status"></p>
     <div class="onboard-actions">
       <button type="button" class="btn ghost" id="ob-skip">稍後再說</button>
       <button type="button" class="btn" id="ob-save">完成設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新增課程彈出框（與 onboard 共用遮罩樣式） -->
+<div class="onboard" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-title" hidden>
+  <div class="onboard-card">
+    <h2 id="add-title">新增課程</h2>
+    <form class="row" id="course-form" autocomplete="off">
+      <label>課程名稱<input class="name" id="c-name" placeholder="例如：微積分" maxlength="40"></label>
+      <label>類別<select id="c-cat"></select></label>
+      <label>通識領域（通識課選填）<select id="c-domain"></select></label>
+      <label>學分<input class="num" id="c-credits" type="number" min="0" max="20" step="0.5" value="3"></label>
+      <label>年級<select id="c-grade"></select></label>
+      <label>學期<select id="c-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
+      <button class="btn" type="submit">新增</button>
+    </form>
+    <p class="msg" id="c-msg" role="status"></p>
+    <div class="onboard-actions">
+      <button type="button" class="btn ghost" id="add-close">關閉</button>
     </div>
   </div>
 </div>
@@ -48,6 +68,7 @@
     <button type="button" data-tab="overview" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>總覽</span></button>
     <button type="button" data-tab="courses"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>修課</span></button>
     <button type="button" data-tab="grades"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>成績</span></button>
+    <button type="button" data-tab="graduate"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span>畢業</span></button>
     <button type="button" data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg><span>設定</span></button>
   </nav>
   <div id="sample-group">
@@ -80,21 +101,15 @@
   <!-- ============ 已選課程 ============ -->
   <section class="panel" id="panel-courses" data-group="courses" data-sub="courses">
     <div class="card">
-      <h2>新增課程</h2>
-      <form class="row" id="course-form" autocomplete="off">
-        <label>課程名稱<input class="name" id="c-name" placeholder="例如：微積分" maxlength="40"></label>
-        <label>類別<select id="c-cat"></select></label>
-        <label>通識領域（通識課選填）<select id="c-domain"></select></label>
-        <label>學分<input class="num" id="c-credits" type="number" min="0" max="20" step="0.5" value="3"></label>
-        <label>年級<select id="c-grade"></select></label>
-        <label>學期<select id="c-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
-        <button class="btn" type="submit">新增</button>
+      <div class="card-head">
+        <h2>已選課程</h2>
+        <button class="btn small" id="open-add" type="button" aria-haspopup="dialog">新增</button>
+      </div>
+      <form class="row" id="course-filter" autocomplete="off" style="margin-bottom:8px">
+        <label>學年<select id="f-grade"></select></label>
+        <label>學期<select id="f-sem"><option value="1">上學期</option><option value="2">下學期</option></select></label>
       </form>
-      <p class="msg" id="c-msg" role="status"></p>
-    </div>
-
-    <div class="card">
-      <h2>已選課程</h2>
+      <p class="msg" id="course-summary"></p>
       <div id="course-list"></div>
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn danger small" id="clear-courses" type="button">清空全部</button>
@@ -111,12 +126,8 @@
       <div id="an-grad-box" style="margin-top:10px"></div>
 
       <h3 class="card-title-sm" style="margin-top:16px">學期健康度</h3>
-      <p class="hint">依已輸入的成績與學分計算。類別目標學分（選填）用於顯示「還差幾學分」。</p>
+      <p class="hint">依已輸入的成績與學分計算。</p>
       <div id="an-health"></div>
-      <details class="inline-details">
-        <summary>設定類別目標學分（選填）</summary>
-        <form class="row" id="an-target-form" autocomplete="off"></form>
-      </details>
     </div>
 
     <div class="card">
@@ -128,12 +139,6 @@
     <div class="card">
       <h2>通識領域</h2>
       <div id="an-general"></div>
-    </div>
-
-    <div class="card">
-      <h2>畢業條件檢查（v1.29）</h2>
-      <p class="hint">逐項檢查總學分、類別目標與通識架構。未設定的項目不判斷，請先在上方設定畢業學分與類別目標。體育、服務學習與系所必修清單尚未收錄。</p>
-      <div id="an-checklist"></div>
     </div>
 
     <div class="card">
@@ -193,17 +198,26 @@
 
   </section>
 
+  <!-- ============ 畢業（v1.30）：畢業條件檢查，由總覽移入 ============ -->
+  <section class="panel" id="panel-graduate" data-group="graduate">
+    <div class="card">
+      <h2>畢業條件檢查（v1.29）</h2>
+      <p class="hint">逐項檢查總學分、類別目標與通識架構。未設定的項目不判斷，請先在「設定」頁設定畢業學分。體育、服務學習與系所必修清單尚未收錄。</p>
+      <div id="an-checklist"></div>
+    </div>
+  </section>
+
   <!-- ============ 設定（v1.11）：系所與年級、學分、通識、風險門檻、進階 ============ -->
   <section class="panel" id="panel-settings" data-group="settings">
     
 
     <div class="card">
       <h2>系所與年級</h2>
-      <p class="hint">先選學院，再選系所。</p>
+      <p class="hint">先選學院，再選系所。入學學年（民國，例如 114）用來自動判斷目前的年級與學期，每學年自動升級。</p>
       <form class="row" id="profile-form" autocomplete="off">
         <label>學院<select id="pf-college"></select></label>
         <label>系所<select id="pf-dept"></select></label>
-        <label>年級<select id="pf-grade"></select></label>
+        <label>入學學年（民國）<input class="num" id="pf-enroll" type="number" inputmode="numeric" min="80" step="1" placeholder="例如 114"></label>
       </form>
       <p class="msg" id="pf-msg" role="status"></p>
       <p class="hint" id="pf-note"></p>
@@ -250,7 +264,7 @@
   <section class="panel" id="panel-target" data-group="grades" data-sub="target">
     <div class="card">
       <h2>目標分數與方案比較</h2>
-      <p class="hint">比較最多 3 種權重方案。</p>
+      <p class="hint">權重只需輸入一次。每個方案填入不同的已知分數，留空的項目就是要算出需要多少分的項目（最多 3 個方案）。</p>
       <form class="row" id="target-form" autocomplete="off">
         <label>目標總分<input class="num" id="t-target" type="number" min="0" max="100" step="1" value="90"></label>
       </form>

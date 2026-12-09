@@ -30,12 +30,11 @@
   var ITEM_NAMES = ['期中考', '期末考', '出席'];
   var DEMO_WEIGHTS = [30, 60, 10];
 
-  /** 角色 B：三種權重方案（期中 80、出席 100 為共用分數，期末尚未考） */
-  var SCHEME_SCORES = [80, '', 100];
+  /** 角色 B：三種方案，各自填不同的期中分數（出席 100，期末尚未考＝要計算的項目）；權重用 DEMO_WEIGHTS */
   var SCHEMES = [
-    { name: '方案 A', weights: [30, 60, 10] },
-    { name: '方案 B', weights: [40, 50, 10] },
-    { name: '方案 C', weights: [20, 70, 10] }
+    { name: '方案 A', scores: [100, '', 100] },
+    { name: '方案 B', scores: [50, '', 100] },
+    { name: '方案 C', scores: [80, '', 100] }
   ];
 
   /**
@@ -110,7 +109,7 @@
    */
   function compareSchemes(target) {
     var r = TargetCore.compareSchemes(SCHEMES.map(function (s) {
-      return { name: s.name, items: items(s.weights, SCHEME_SCORES) };
+      return { name: s.name, items: items(DEMO_WEIGHTS, s.scores) };
     }), target);
     if (r.error) return { error: r.error };
     return { results: r.results, easiest: TargetCore.easiestSchemes(r.results) };
@@ -162,7 +161,6 @@
     ITEM_NAMES: ITEM_NAMES,
     DEMO_WEIGHTS: DEMO_WEIGHTS,
     SCHEMES: SCHEMES,
-    SCHEME_SCORES: SCHEME_SCORES,
     EXAMPLE_DEPT: EXAMPLE_DEPT,
     EXAMPLE_COLLEGE: EXAMPLE_COLLEGE,
     EXAMPLE_COURSES: EXAMPLE_COURSES,

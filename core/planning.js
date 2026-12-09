@@ -80,7 +80,7 @@
     CC.DEFAULT_CATEGORIES.forEach(function (cat) {
       var t = num(targets[cat]);
       var cr = categoryCredits(inp.byCategory, cat);
-      if (!(t > 0)) add(cat + '學分目標', 'unset', '未設定目標（總覽的「設定類別目標學分」）');
+      if (!(t > 0)) add(cat + '學分目標', 'unset', '未設定目標');
       else add(cat + '學分目標', cr >= t ? 'met' : 'unmet', cr >= t ? '已修 ' + cr + ' / ' + t + ' 學分' : '已修 ' + cr + ' / ' + t + ' 學分，還差 ' + (t - cr));
     });
 

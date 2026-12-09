@@ -22,6 +22,8 @@
   }
   .brand { font-weight: 800; letter-spacing: -0.02em; padding: 0 10px 18px; font-size: 1rem; color: #FFF9F1; }
   /* 側欄底部的兩個按鈕：載入範例在上，教學與示範在最下方（v1.19） */
+  #sample-group { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+  #sample-group .tut-open { margin-top: 0; }
   .side-nav { display: flex; flex-direction: column; gap: 2px; }
   .side-nav button {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -169,7 +171,8 @@
     .side-nav { grid-column: 1 / -1; min-width: 0; flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 2px; scrollbar-width: none; }
     .side-nav button { width: auto; flex: 0 0 auto; white-space: nowrap; border-left: 0; border-radius: 999px; padding: 7px 13px; }
     .side-nav button[aria-current="page"] { background: var(--accent); color: var(--primary); }
-    #tut-open { flex: 0 0 auto; width: auto; margin: 0; border-radius: 999px; padding: 6px 12px; font-size: .84rem; white-space: nowrap; display: inline-flex; }
+    #sample-group { margin-top: 0; min-width: 0; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    #sample-group .tut-open, #tut-open { flex: 0 0 auto; width: auto; margin: 0; border-radius: 999px; padding: 6px 12px; font-size: .84rem; white-space: nowrap; display: inline-flex; }
     header, main, footer { padding-left: 16px; padding-right: 16px; }
     .term-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .limit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

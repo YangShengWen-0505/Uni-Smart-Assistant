@@ -184,7 +184,20 @@
     /* iOS Safari 在輸入框字級小於 16px 時會自動放大頁面，故手機上統一為 16px */
     input, select { font-size: 16px; }
   }
-  /* 平板直向（600–859px）：導覽按鈕換行顯示，不需要橫向捲動就能看到所有功能 */
+/* 總覽（桌面）：三欄儀表板，盡量讓整頁在一個視窗高度內看完，減少捲動 */
+  @media (min-width: 1100px) {
+    #panel-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    #panel-overview > .card { margin-bottom: 0; padding: 14px 16px; }
+    #panel-overview > .card h2 { margin-bottom: 2px; }
+    #panel-overview > .card:nth-child(4) { grid-column: 1 / span 2; }
+    #panel-overview .stat { padding: 8px 10px; }
+    #panel-overview .stat-grid { gap: 8px; }
+    #panel-overview .stat-value { font-size: 1.2rem; }
+    #panel-overview .tbars { gap: 6px; margin-top: 8px; }
+    #panel-overview .cat-row { padding: 4px 0; }
+  }
+
+    /* 平板直向（600–859px）：導覽按鈕換行顯示，不需要橫向捲動就能看到所有功能 */
   @media (min-width: 600px) and (max-width: 859px) {
     .side-nav { flex-wrap: wrap; overflow: visible; }
     .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

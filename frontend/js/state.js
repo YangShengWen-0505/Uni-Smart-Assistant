@@ -16,12 +16,8 @@
     courses: 'smart-assistant:courses',
     grades: 'smart-assistant:grades',
     target: 'smart-assistant:target',
-    settings: 'smart-assistant:settings',
-    sampleReload: 'smart-assistant:sample-reload'
+    settings: 'smart-assistant:settings'
   };
-
-  /** 離線快照（window.CATALOG）是否已內嵌；dist 版本為 true，開發版為 false */
-  var LOCAL = typeof window.CATALOG !== 'undefined' && window.CATALOG !== null;
 
   function saveSettings() { dom.save(KEYS.settings, S.settings); }
   function saveCourses() { dom.save(KEYS.courses, S.courses); }
@@ -34,9 +30,7 @@
     return RK.validateThresholds(th) ? RK.DEFAULT_THRESHOLDS : th;
   }
 
-  /** 使用者的學院、系所與年級（未設定時為空字串） */
-  function profileCollege() { return S.settings.profileCollege || ''; }
-  function profileDept() { return S.settings.profileDept || ''; }
+  /** 使用者的年級（未設定時為空字串） */
   function profileGrade() { return S.settings.profileGrade || ''; }
 
   /**
@@ -49,13 +43,12 @@
   }
 
   function plannerCtx() {
-    return { settings: S.settings, deptCode: profileDept(), grade: profileGrade() };
+    return { settings: S.settings, grade: profileGrade() };
   }
 
   /** 課程在其學期（未排時為使用者年級）下的類別與學分（外語開關等設定會即時生效） */
   function courseView(c) {
-    var g = LK.gradeOfTerm(c.term) || profileGrade() || c.grade || null;
-    return LK.resolveCourse(c, S.settings, { deptCode: profileDept() }, g);
+    return LK.resolveCourse(c, S.settings);
   }
 
   /** 目前的各學期上限：{學期 key: 上限}（回傳複本，避免直接改到設定） */
@@ -100,10 +93,9 @@
 
   var S = App.state = {
     KEYS: KEYS,
-    LOCAL: LOCAL,
 
     settings: Object.assign(
-      { countForeignLanguageAsGeneralEd: true, riskWatch: 70, riskDanger: 85, profileCollege: '', profileDept: '', profileGrade: '' },
+      { countForeignLanguageAsGeneralEd: true, riskWatch: 70, riskDanger: 85, profileGrade: '' },
       dom.load(KEYS.settings, {})
     ),
     courses: dom.load(KEYS.courses, []),
@@ -132,8 +124,6 @@
     syncGradeFromEnroll: syncGradeFromEnroll,
 
     riskThresholds: riskThresholds,
-    profileCollege: profileCollege,
-    profileDept: profileDept,
     profileGrade: profileGrade,
     plannerCtx: plannerCtx,
     courseView: courseView,

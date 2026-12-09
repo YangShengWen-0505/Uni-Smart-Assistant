@@ -5,26 +5,19 @@ const assert = require('node:assert/strict');
 const L = require('../../core/lookup.js');
 const { summarizeCredits } = require('../../core/credits.js');
 
-const english = L.buildCourseFromSection({
-  dept: '文學院英文', deptCode: 'TNULA', offeringId: '1417', courseCode: 'T0466', name: '英文（一）',
-  required: '必', credits: 2, generalEd: true, domains: [{ code: 'A06', label: '外國語文(含實習課)學門 (Q群)' }],
-}).course;
+const english = {
+  name: '英文（一）', category: '必修', credits: 2, required: '必', generalEd: true, domainCodes: ['A06'],
+};
 
-const literature = L.buildCourseFromSection({
-  dept: '核心課程Ｌ群－日', deptCode: 'TNULB', offeringId: '2475', courseCode: 'A2928', name: '文學名篇選讀',
-  required: '必', credits: 2, generalEd: true, domains: [{ code: 'A02', label: '人文領域：文學經典學門 (L群)' }],
-}).course;
+const literature = {
+  name: '文學名篇選讀', category: '必修', credits: 2, required: '必', generalEd: true, domainCodes: ['A02'],
+};
 
-const mixed = L.buildCourseFromSection({
-  dept: '核心課程', deptCode: 'X', offeringId: '9', courseCode: 'X1', name: '跨領域英文',
-  required: '選', credits: 2, generalEd: true,
-  domains: [{ code: 'A06', label: '外語' }, { code: 'A02', label: '人文' }],
-}).course;
+const mixed = {
+  name: '跨領域英文', category: '選修', credits: 2, required: '選', generalEd: true, domainCodes: ['A06', 'A02'],
+};
 
-const regular = L.buildCourseFromSection({
-  dept: '統計系（日）', deptCode: 'ULSXB', offeringId: '3090', courseCode: 'M0517', name: '統計學',
-  required: '必', credits: 4,
-}).course;
+const regular = { name: '統計學', category: '必修', credits: 4, required: '必' };
 
 test('預設（未設定）：英文課仍歸為通識，行為與開關出現前一致', () => {
   assert.equal(L.effectiveCategory(english), '通識');

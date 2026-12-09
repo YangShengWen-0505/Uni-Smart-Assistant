@@ -37,12 +37,7 @@
     { name: '方案 C', scores: [80, '', 100] }
   ];
 
-  /**
-   * 影片範例：資工系（日）（教務系統的系所名稱，代碼 TEIXB）。
-   * 課程名稱、年級、必修與學分都取自 data/catalog.json（115-1），測試會逐一比對。
-   */
-  var EXAMPLE_DEPT = '資工系（日）';
-  var EXAMPLE_COLLEGE = '工學院';
+  /** 影片範例的課程（名稱、年級、必修與學分為示意用的固定數值） */
   var EXAMPLE_COURSES = {
     calculus: { name: '微積分', grade: '1', required: '必', credits: 3 },
     dataStructure: { name: '資料結構', grade: '2', required: '必', credits: 3 },
@@ -161,8 +156,6 @@
     ITEM_NAMES: ITEM_NAMES,
     DEMO_WEIGHTS: DEMO_WEIGHTS,
     SCHEMES: SCHEMES,
-    EXAMPLE_DEPT: EXAMPLE_DEPT,
-    EXAMPLE_COLLEGE: EXAMPLE_COLLEGE,
     EXAMPLE_COURSES: EXAMPLE_COURSES,
     CREDIT_EXAMPLE: CREDIT_EXAMPLE,
     CATEGORY_COURSES: CATEGORY_COURSES,

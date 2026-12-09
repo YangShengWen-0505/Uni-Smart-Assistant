@@ -16,10 +16,18 @@
   var CT = (typeof module !== 'undefined' && module.exports)
     ? require('./catalog.js')
     : root.CatalogCore;
+  var SC = (typeof module !== 'undefined' && module.exports)
+    ? require('./student.js')
+    : root.StudentCore;
 
   /** 範例系所：資工系（日），代碼 TEIXB（教務系統的系所代碼） */
   var EXAMPLE_DEPT_CODE = 'TEIXB';
   var EXAMPLE_GRADE = '2';
+
+  /** 範例的入學學年：讓範例維持二年級（目前學年 − 1），與範例課程的學期對齊 */
+  function exampleEnrollYear() {
+    return SC.academicYearOf(new Date()) - (Number(EXAMPLE_GRADE) - 1);
+  }
 
   /**
    * 三種角色的範例（對應規劃.md 的角色 A、B、C）。
@@ -101,13 +109,14 @@
    * 已取得分數與成績頁相同（期中、出席），讓同一組範例在各頁的數字一致。
    */
   function exampleTarget(p) {
+    // 權重一組（與成績頁的預設一致）；範例的已知分數三個方案相同，期末留空為要計算的項目
     return {
       target: p.target,
       schemeNames: ['方案 A', '方案 B', '方案 C'],
       items: [
-        { name: '期中考', score: p.midterm, weights: [30, 40, 20] },
-        { name: '期末考', score: '', weights: [60, 50, 70] },
-        { name: '出席', score: p.attendance, weights: [10, 10, 10] }
+        { name: '期中考', weight: 30, scores: [p.midterm, p.midterm, p.midterm] },
+        { name: '期末考', weight: 60, scores: ['', '', ''] },
+        { name: '出席', weight: 10, scores: [p.attendance, p.attendance, p.attendance] }
       ]
     };
   }
@@ -158,6 +167,7 @@
         profileCollege: anchor.collegeCode,
         profileDept: EXAMPLE_DEPT_CODE,
         profileGrade: EXAMPLE_GRADE,
+        enrollYear: exampleEnrollYear(),
         onboarded: true,
         gradCredits: 128,
         semesterLimits: limitsFor(p.semesterLimit)

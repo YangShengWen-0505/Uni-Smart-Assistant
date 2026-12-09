@@ -1,5 +1,5 @@
 /*
- * 首次設定（v1.10）：第一次打開時選擇學院、系所與年級。
+ * 首次設定（v1.10）：第一次打開時選擇學院、系所與入學學年（年級由入學學年推算）。
  * 只有離線快照可用，且之前沒有設定過（沒有 onboarded 標記、也沒有系所）時才顯示。
  */
 (function (App) {
@@ -10,7 +10,7 @@
   var S = App.state;
   var SC = window.StudentCore;
 
-  var ob, obCollege, obDept, obGrade, obMsg;
+  var ob, obCollege, obDept, obEnroll, obMsg;
 
   function fillDept(collegeCode) {
     obDept.textContent = '';
@@ -28,11 +28,7 @@
       obCollege.appendChild(el('option', { value: c.code, text: c.name }));
     });
     fillDept('');
-    obGrade.textContent = '';
-    obGrade.appendChild(el('option', { value: '', text: '請選擇年級' }));
-    SC.gradeOptions().forEach(function (g) {
-      obGrade.appendChild(el('option', { value: g.value, text: g.label }));
-    });
+    obEnroll.value = '';
     setMsg(obMsg, '');
     ob.hidden = false;
     obCollege.focus();
@@ -56,7 +52,7 @@
     ob = document.getElementById('onboard');
     obCollege = document.getElementById('ob-college');
     obDept = document.getElementById('ob-dept');
-    obGrade = document.getElementById('ob-grade');
+    obEnroll = document.getElementById('ob-enroll');
     obMsg = document.getElementById('ob-msg');
 
     obCollege.addEventListener('change', function () { fillDept(obCollege.value); });
@@ -66,13 +62,18 @@
     });
 
     document.getElementById('ob-save').addEventListener('click', function () {
-      if (!obCollege.value || !obDept.value || !obGrade.value) {
-        setMsg(obMsg, '請依序選擇學院、系所與年級。', true);
+      if (!obCollege.value || !obDept.value) {
+        setMsg(obMsg, '請依序選擇學院與系所。', true);
+        return;
+      }
+      if (!SC.isValidEnrollYear(obEnroll.value.trim(), new Date())) {
+        setMsg(obMsg, '請輸入入學學年（民國年，80 以上，且不晚於目前學年），例如 114。', true);
         return;
       }
       S.settings.profileCollege = obCollege.value;
       S.settings.profileDept = obDept.value;
-      S.settings.profileGrade = obGrade.value;
+      S.settings.enrollYear = Number(obEnroll.value.trim());
+      S.syncGradeFromEnroll();
       S.settings.onboarded = true;
       S.saveSettings();
       close();

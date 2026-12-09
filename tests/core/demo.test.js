@@ -21,10 +21,14 @@ test('V-006-C：期中 20、出席 0 → 期末需要 90 分，超過 85 為警�
   assert.equal(f.A.dangerLevel, 'danger');
 });
 
-test('V-004-A/B：目標 90 → 方案 A 94、方案 B 96、方案 C 92，最省力為方案 C', () => {
-  const need = Object.fromEntries(f.B.results.map((r) => [r.name, r.neededAvg]));
-  assert.deepEqual(need, { '方案 A': 94, '方案 B': 96, '方案 C': 92 });
-  assert.deepEqual(f.B.easiest, ['方案 C']);
+test('V-004-A/B：目標 90 → 方案 A 需 84 分、方案 B 無法達成（需 108 分）、方案 C 需 94 分，最省力為方案 A', () => {
+  const byName = Object.fromEntries(f.B.results.map((r) => [r.name, r]));
+  assert.equal(byName['方案 A'].status, 'needed');
+  assert.equal(byName['方案 A'].neededAvg, 84);
+  assert.equal(byName['方案 B'].status, 'impossible');
+  assert.equal(byName['方案 C'].status, 'needed');
+  assert.equal(byName['方案 C'].neededAvg, 94);
+  assert.deepEqual(f.B.easiest, ['方案 A']);
 });
 
 test('V-001-A：微積分（必修 3）、統計學（必修 3）、心理學（通識 2）→ 必修 6、選修 0、通識 2、總計 8', () => {

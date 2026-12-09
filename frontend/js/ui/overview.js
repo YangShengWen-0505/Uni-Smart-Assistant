@@ -9,7 +9,6 @@
   var iconEl = App.dom.iconEl;
   var S = App.state;
   var AC = window.AnalysisCore;
-  var CC = window.CreditCore;
   var CG = window.CourseGradeCore;
   var GPA = window.GpaCore;
   var HC = window.HealthCore;
@@ -106,15 +105,6 @@
       bars.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
     });
     if (bars.childNodes.length) box.appendChild(bars);
-
-    // 累計 GPA：只用已有最終成績（權重全部輸入）的課程
-    var finals = sums.filter(function (s) { return s.final != null; })
-      .map(function (s) { return { score: s.final, credits: s.credits }; });
-    var g = GPA.gpaOf(finals, sc);
-    var gpaText = g.gpa == null
-      ? '累計 GPA：尚無已完成的最終成績。'
-      : '累計 GPA（示範 4.3 制）：' + g.gpa + '（已計入 ' + g.count + ' 科）';
-    box.appendChild(el('p', { className: 'msg', text: gpaText }));
   }
 
   /** v1.29：畢業條件檢查清單（達標 / 未達標 / 未設定） */
@@ -194,7 +184,7 @@
     box.appendChild(el('p', { className: 'msg', text: head }));
 
     if (adv.suggestions.length === 0) {
-      box.appendChild(el('div', { className: 'empty', text: '目前沒有尚缺的通識或類別目標。若要看類別建議，請先在上方設定類別目標學分。' }));
+      box.appendChild(el('div', { className: 'empty', text: '目前沒有尚缺的通識或類別目標。' }));
     } else {
       adv.suggestions.forEach(function (s) {
         var txt = s.label + '：' + (adv.capacity !== null ? '建議這學期修 ' + s.suggested + ' 學分' : '還缺 ' + s.need + ' 學分');
@@ -292,23 +282,6 @@
       render();
     });
 
-    // v1.24：各類別目標學分（選填），用於學期健康度的「還差幾學分」
-    var tf = document.getElementById('an-target-form');
-    if (tf && CC) CC.DEFAULT_CATEGORIES.forEach(function (cat) {
-      var inp = el('input', { className: 'num', type: 'number', min: '1', max: '300', step: '1', 'aria-label': cat + ' 目標學分', placeholder: '未設定' });
-      var cur = (S.settings.categoryTargets || {})[cat];
-      if (cur) inp.value = String(cur);
-      inp.addEventListener('input', function () {
-        var t = S.settings.categoryTargets || {};
-        var v = Number(inp.value);
-        if (inp.value === '' || !isFinite(v) || v < 1) delete t[cat];
-        else t[cat] = v;
-        S.settings.categoryTargets = t;
-        S.saveSettings();
-        render();
-      });
-      tf.appendChild(el('label', {}, [el('span', { text: cat + '目標學分' }), inp]));
-    });
     var gradInput = document.getElementById('an-grad');
     gradInput.addEventListener('input', function (e) {
       var v = Number(e.target.value);

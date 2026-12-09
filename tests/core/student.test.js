@@ -105,3 +105,44 @@ test('學分總覽：修課學期數與學期總數依實際顯示的學期計�
   const r2 = A.analyze([], { grade: '2' });
   assert.equal(r2.termCount, 8);
 });
+
+test('學年與學期：8 月起為新學年，1 月屬上學期、2–7 月為下學期', () => {
+  assert.equal(S.academicYearOf(new Date(2026, 11, 9)), 115); // 2026/12 → 115 學年
+  assert.equal(S.academicYearOf(new Date(2027, 2, 1)), 115);  // 2027/3 → 仍是 115 學年
+  assert.equal(S.academicYearOf(new Date(2026, 6, 31)), 114); // 2026/7 → 114 學年（下學期）
+  assert.equal(S.semesterOf(new Date(2026, 11, 9)), '1');
+  assert.equal(S.semesterOf(new Date(2027, 0, 15)), '1');
+  assert.equal(S.semesterOf(new Date(2027, 2, 1)), '2');
+  assert.equal(S.semesterOf(new Date(2026, 7, 1)), '1');
+});
+
+test('入學學年有效性：整數、80 以上、不晚於目前學年；空白與未來學年無效', () => {
+  const d = new Date(2026, 11, 9); // 115 學年
+  assert.equal(S.isValidEnrollYear(114, d), true);
+  assert.equal(S.isValidEnrollYear('114', d), true);
+  assert.equal(S.isValidEnrollYear(115, d), true);
+  assert.equal(S.isValidEnrollYear(116, d), false);
+  assert.equal(S.isValidEnrollYear(79, d), false);
+  assert.equal(S.isValidEnrollYear(114.5, d), false);
+  assert.equal(S.isValidEnrollYear('', d), false);
+  assert.equal(S.isValidEnrollYear(null, d), false);
+  assert.equal(S.isValidEnrollYear('abc', d), false);
+});
+
+test('由入學學年推算年級：115 學年入學為一年級，114 學年入學為二年級，六年級以上封頂為六年級', () => {
+  const d = new Date(2026, 11, 9); // 115 學年
+  assert.equal(S.gradeFromEnrollYear(115, d), '1');
+  assert.equal(S.gradeFromEnrollYear(114, d), '2');
+  assert.equal(S.gradeFromEnrollYear(112, d), '4');
+  assert.equal(S.gradeFromEnrollYear(108, d), '6');
+  assert.equal(S.gradeFromEnrollYear(100, d), '6');
+  assert.equal(S.gradeFromEnrollYear(116, d), null);
+  assert.equal(S.gradeFromEnrollYear('', d), null);
+});
+
+test('目前學期代碼：依入學學年與日期組出 年級-學期（與課程 term 相同格式）', () => {
+  assert.equal(S.currentTermKey(114, new Date(2026, 11, 9)), '2-1'); // 2026/12，二年級上學期
+  assert.equal(S.currentTermKey(114, new Date(2027, 3, 1)), '2-2');  // 2027/4，二年級下學期
+  assert.equal(S.currentTermKey(115, new Date(2027, 0, 15)), '1-1'); // 2027/1，仍是 115 學年的一年級上學期
+  assert.equal(S.currentTermKey(null, new Date(2026, 11, 9)), null);
+});

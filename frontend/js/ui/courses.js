@@ -113,34 +113,43 @@
       catSelect.appendChild(el('option', { value: c, text: c }));
     });
 
-    // v1.29：通識領域選單（A01…A18，與開課查詢的領域代碼相同）
+    // 通識：先選領域（基本知能、通識核心的各領域），再選學門（A01…A18，與開課查詢的領域代碼相同）
+    var areaSelect = document.getElementById('c-area');
     var domainSelect = document.getElementById('c-domain');
-    domainSelect.appendChild(el('option', { value: '', text: '不指定' }));
-    if (GE) Object.keys(GE.LABELS).sort().forEach(function (code) {
-      domainSelect.appendChild(el('option', { value: code, text: code + ' ' + GE.LABELS[code] }));
+    var areaLabel = document.getElementById('c-area-label');
+    var domainLabel = document.getElementById('c-domain-label');
+    var areaCodes = {};
+    areaSelect.appendChild(el('option', { value: '', text: '不指定' }));
+    if (GE) GE.GROUPS.forEach(function (g) {
+      g.subgroups.forEach(function (sg) {
+        areaCodes[sg.name] = sg.codes;
+        areaSelect.appendChild(el('option', { value: sg.name, text: sg.name }));
+      });
     });
+    function fillDomains(areaName) {
+      domainSelect.textContent = '';
+      domainSelect.appendChild(el('option', { value: '', text: '不指定' }));
+      (areaCodes[areaName] || []).forEach(function (code) {
+        domainSelect.appendChild(el('option', { value: code, text: code + ' ' + GE.LABELS[code] }));
+      });
+      // 選了領域才顯示學門
+      domainLabel.style.display = areaName ? '' : 'none';
+    }
+    areaSelect.addEventListener('change', function () { fillDomains(areaSelect.value); });
+    fillDomains('');
 
-    // 新增課程彈出框：右上角「新增」開啟，關閉按鈕、遮罩點擊或 Esc 關閉
-    var modal = document.getElementById('add-modal');
-    function openAdd() {
-      // 新增時的學年學期預設為目前篩選的學年學期（未排入學期時用目前學期）
-      var now = SC.currentTermKey(S.settings.enrollYear, new Date()) || '';
-      var parts = viewGrade !== 'none' ? [viewGrade, viewSem] : now.split('-');
-      if (parts[0]) document.getElementById('c-grade').value = parts[0];
-      if (parts[1]) document.getElementById('c-sem').value = parts[1];
-      modal.hidden = false;
-      document.getElementById('c-name').focus();
+    // 通識相關欄位只在類別為「通識」時出現；切換類別時清掉已選的領域與學門
+    function syncDomainField() {
+      var isGE = catSelect.value === '通識';
+      areaLabel.style.display = isGE ? '' : 'none';
+      if (!isGE) {
+        areaSelect.value = '';
+        fillDomains('');
+      }
+      domainLabel.style.display = isGE && areaSelect.value ? '' : 'none';
     }
-    function closeAdd() {
-      modal.hidden = true;
-      document.getElementById('open-add').focus();
-    }
-    document.getElementById('open-add').addEventListener('click', openAdd);
-    document.getElementById('add-close').addEventListener('click', closeAdd);
-    modal.addEventListener('click', function (e) { if (e.target === modal) closeAdd(); });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !modal.hidden) closeAdd();
-    });
+    catSelect.addEventListener('change', syncDomainField);
+    syncDomainField();
 
     // 新增課程
     document.getElementById('course-form').addEventListener('submit', function (e) {

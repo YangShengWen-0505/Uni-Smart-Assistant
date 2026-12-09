@@ -102,8 +102,6 @@
     ]));
 
     var bars = el('div', { className: 'tbars' });
-    var grad = HC.graduationLine(r.total, S.settings.gradCredits || null);
-    if (grad) bars.appendChild(tbarRow('畢業', grad.percent, grad.detail));
     HC.categoryLines(r.byCategory, S.settings.categoryTargets || {}).forEach(function (ln) {
       bars.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
     });
@@ -226,8 +224,7 @@
     [
       { label: '總學分', value: r.total, note: r.unscheduledCredits ? '含未排入學期 ' + r.unscheduledCredits + ' 學分' : '全部已排入學期' },
       { label: '課程數', value: r.courseCount, note: r.unscheduledCount ? '未排入學期 ' + r.unscheduledCount + ' 門' : '全部已排入學期' },
-      { label: '修課學期數', value: r.activeTermCount, note: '共 ' + r.termCount + ' 學期' },
-      { label: '平均每學期', value: r.avgPerTerm, note: '只計有課的學期' }
+      { label: '修課學期數', value: r.activeTermCount, note: '共 ' + r.termCount + ' 學期' }
     ].forEach(function (s) {
       stats.appendChild(el('div', { className: 'stat' }, [
         el('div', { className: 'stat-label', text: s.label }),

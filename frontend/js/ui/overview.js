@@ -237,9 +237,6 @@
     // 每學期
     var termsBox = document.getElementById('an-terms');
     termsBox.textContent = '';
-    // 對帳：每學期加總只含已排入學期的課，未排入學期的學分另外列出，兩者加總等於總學分
-    var unplaced = r.total - r.scheduledCredits;
-    termsBox.appendChild(el('p', { className: 'msg', text: '已排入學期 ' + r.scheduledCredits + ' 學分 ＋ 未排入學期 ' + unplaced + ' 學分 ＝ 總學分 ' + r.total + ' 學分' }));
     var maxCredits = Math.max(1, r.terms.reduce(function (m, t) { return Math.max(m, t.credits, t.limit || 0, t.minCredits || 0); }, 0));
     r.terms.forEach(function (t) {
       var tag;

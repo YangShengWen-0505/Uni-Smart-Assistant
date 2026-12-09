@@ -142,6 +142,16 @@
       if (e.key === 'Escape' && !modal.hidden) closeAdd();
     });
 
+    // 通識領域只在類別為「通識」時出現；切換類別時清掉已選的領域
+    var domainLabel = document.getElementById('c-domain-label');
+    function syncDomainField() {
+      var isGE = catSelect.value === '通識';
+      domainLabel.style.display = isGE ? '' : 'none';
+      if (!isGE) domainSelect.value = '';
+    }
+    catSelect.addEventListener('change', syncDomainField);
+    syncDomainField();
+
     // 新增課程
     document.getElementById('course-form').addEventListener('submit', function (e) {
       e.preventDefault();

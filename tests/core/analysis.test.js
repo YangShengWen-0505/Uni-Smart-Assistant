@@ -105,3 +105,11 @@ test('沒有課程時回傳空的分析，不會出錯', () => {
   assert.equal(r.activeTermCount, 0);
   assert.equal(r.generalEd.covered.length, 0);
 });
+
+test('每學期結果帶有上限（超過上限時頁面才能顯示正確的上限數字）', () => {
+  const courses = [{ name: 'A', category: '必修', credits: 10, term: '1-1', grade: '1' }];
+  const r = A.analyze(courses, { settings: {}, grade: '1', limit: { '1-1': 8 } });
+  const t11 = r.terms.find((x) => x.key === '1-1');
+  assert.equal(t11.limit, 8);
+  assert.equal(t11.status, 'over');
+});

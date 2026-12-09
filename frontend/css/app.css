@@ -186,7 +186,7 @@
   }
 /* 總覽（桌面）：三欄儀表板，盡量讓整頁在一個視窗高度內看完，減少捲動 */
   @media (min-width: 1100px) {
-    #panel-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    #panel-overview.active { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
     #panel-overview > .card { margin-bottom: 0; padding: 14px 16px; }
     #panel-overview > .card h2 { margin-bottom: 2px; }
     #panel-overview > .card:nth-child(4) { grid-column: 1 / span 2; }
@@ -194,6 +194,8 @@
     #panel-overview .stat-grid { gap: 8px; }
     #panel-overview .stat-value { font-size: 1.2rem; }
     #panel-overview .tbars { gap: 6px; margin-top: 8px; }
+    #panel-overview .tbar { grid-template-columns: 4.5em minmax(0, 1fr) auto; }
+    #panel-overview .tbar-text { white-space: nowrap; }
     #panel-overview .cat-row { padding: 4px 0; }
   }
 

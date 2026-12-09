@@ -56,6 +56,7 @@
         grade: t.grade,
         count: t.count,
         credits: t.credits,
+        limit: t.limit,
         minCredits: t.minCredits,
         belowMin: t.belowMin,
         status: t.status

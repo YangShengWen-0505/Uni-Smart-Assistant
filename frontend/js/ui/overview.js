@@ -230,7 +230,7 @@
       var tag;
       // 「尚未規劃」是中性狀態，不是「沒有課」的警告；只有已填入課程的學期才判斷上限與下限
       if (t.count === 0) tag = el('span', { className: 'tag muted', text: '尚未規劃' });
-      else if (t.status === 'over') tag = el('span', { className: 'tag danger', text: '超過上限 ' + t.credits + '／' + t.limit });
+      else if (t.status === 'over') tag = el('span', { className: 'tag danger', text: '超過上限 ' + t.limit });
       else if (t.belowMin) tag = el('span', { className: 'tag attn', text: '目前未達下限 ' + t.minCredits });
       else tag = el('span', { className: 'tag ok', text: '正常' });
       termsBox.appendChild(el('div', { className: 'cat-row' }, [

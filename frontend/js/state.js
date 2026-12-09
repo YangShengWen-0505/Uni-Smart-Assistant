@@ -73,7 +73,6 @@
   function refreshCredits() {
     var ui = App.ui;
     ui.courses.render();
-    ui.courses.renderBars();
     ui.planner.renderLimits();
     ui.planner.render();
     ui.overview.render();

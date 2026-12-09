@@ -132,6 +132,10 @@
   .limit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .limit-cell { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
   .limit-cell input { width: 100%; }
+  .term-table { display: grid; grid-template-columns: 5.5em repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; font-size: .85rem; }
+  .term-table .term-th { color: var(--muted); font-size: .8rem; }
+  .term-table .term-year { font-weight: 600; }
+  .term-table input.num { width: 100%; min-width: 0; }
   .term-box { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: 10px 12px; font-size: .86rem; min-height: 84px; background: #FFFFFF; }
   .term-box.over { border-color: var(--danger); }
   .term-box .term-title { font-weight: 700; }

@@ -9,9 +9,6 @@
   var iconEl = App.dom.iconEl;
   var S = App.state;
   var AC = window.AnalysisCore;
-  var CG = window.CourseGradeCore;
-  var GPA = window.GpaCore;
-  var HC = window.HealthCore;
 
   var GE = window.GeneralEdCore;
   var PL = window.PlanningCore;
@@ -65,46 +62,6 @@
         box.appendChild(el('div', { className: 'result danger', role: 'status', style: 'margin-top:10px' }, [iconEl('alert'), el('span', { text: m })]));
       });
     }
-  }
-
-  /** 評語語氣對應到結果樣式 */
-  var TONE_CLASS = { ok: 'safe', attn: 'watch', danger: 'failed' };
-
-  /** 等第對照表（使用者設定過就用設定值，否則用示範值） */
-  function scaleOf() { return S.settings.gpaScale || GPA.DEFAULT_SCALE; }
-
-  /** 一列進度：標籤、文字長條圖（■□）與百分比＋說明；長條圖的文字對螢幕閱讀器隱藏，百分比與說明仍可讀 */
-  function tbarRow(label, percent, detail) {
-    return el('div', { className: 'tbar' }, [
-      el('span', { className: 'tbar-label', text: label }),
-      el('span', { className: 'tbar-bar', 'aria-hidden': 'true', text: HC.barText(percent) }),
-      el('span', { className: 'tbar-text', text: percent + '%　' + detail })
-    ]);
-  }
-
-  /** v1.24：學期健康度（文字長條圖、平均分數評語、累計 GPA） */
-  function renderHealth(r) {
-    var box = document.getElementById('an-health');
-    if (!box || !HC || !CG) return;
-    var sc = scaleOf();
-    var sums = S.courses.map(function (c) {
-      var v = S.courseView(c);
-      return CG.summarize({ name: c.name, credits: v.credits, grades: c.grades }, sc);
-    });
-    var avg = HC.weightedAverage(sums.map(function (s) { return { credits: s.credits, currentAvg: s.currentAvg }; }));
-    box.textContent = '';
-
-    var cm = HC.commentFor(avg);
-    if (!cm) box.appendChild(el('div', { className: 'empty', text: '尚未輸入成績，無法給出評語。' }));
-    else box.appendChild(el('div', { className: 'result ' + TONE_CLASS[cm.tone], role: 'status' }, [
-      iconEl(cm.tone === 'ok' ? 'check' : 'alert'), el('span', { text: cm.text })
-    ]));
-
-    var bars = el('div', { className: 'tbars' });
-    HC.categoryLines(r.byCategory, S.settings.categoryTargets || {}).forEach(function (ln) {
-      bars.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
-    });
-    if (bars.childNodes.length) box.appendChild(bars);
   }
 
   /** v1.29：畢業條件檢查清單（達標 / 未達標 / 未設定） */
@@ -212,15 +169,16 @@
     var stats = document.getElementById('an-stats');
     stats.textContent = '';
     [
-      { label: '總學分', value: r.total, note: r.unscheduledCredits ? '含未排入學期 ' + r.unscheduledCredits + ' 學分' : '全部已排入學期' },
-      { label: '課程數', value: r.courseCount, note: r.unscheduledCount ? '未排入學期 ' + r.unscheduledCount + ' 門' : '全部已排入學期' },
+      { label: '總學分', value: r.total, note: r.unscheduledCredits ? '含未排入學期 ' + r.unscheduledCredits + ' 學分' : '' },
+      { label: '課程數', value: r.courseCount, note: r.unscheduledCount ? '未排入學期 ' + r.unscheduledCount + ' 門' : '' },
       { label: '修課學期數', value: r.activeTermCount, note: '共 ' + r.termCount + ' 學期' }
     ].forEach(function (s) {
-      stats.appendChild(el('div', { className: 'stat' }, [
+      var kids = [
         el('div', { className: 'stat-label', text: s.label }),
-        el('div', { className: 'stat-value', text: String(s.value) }),
-        el('div', { className: 'stat-note', text: s.note })
-      ]));
+        el('div', { className: 'stat-value', text: String(s.value) })
+      ];
+      if (s.note) kids.push(el('div', { className: 'stat-note', text: s.note }));
+      stats.appendChild(el('div', { className: 'stat' }, kids));
     });
 
     // 畢業學分進度
@@ -271,7 +229,6 @@
       });
     }
 
-    renderHealth(r);
   }
 
   function init() {

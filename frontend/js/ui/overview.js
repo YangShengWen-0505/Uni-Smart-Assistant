@@ -37,7 +37,6 @@
     if (!box || !GE) return;
     box.textContent = '';
     var g = generalSummary();
-    box.appendChild(el('p', { className: 'hint', text: '依淡江大學 114 學年度入學新生（日間學制）的通識架構。只統計帶有領域代碼的課：從開課查詢加入，或手動新增時選了通識領域。' }));
 
     g.groups.forEach(function (grp) {
       box.appendChild(el('div', { className: 'total', style: 'margin-top:10px', text: grp.name + '：已修 ' + grp.credits + ' / ' + grp.required + ' 學分' }));

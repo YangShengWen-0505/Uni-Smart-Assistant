@@ -21,12 +21,14 @@
   ui.gradebook.init();
   ui.settings.init();
   ui.onboarding.init();
+  ui.samples.init();
 
   // 「教學與示範」按鈕
   document.getElementById('tut-open').addEventListener('click', function () { window.Tutorial.open(); });
 
-  // 每次開啟網站先播放教學與示範（可勾選「不再顯示」）
-  window.Tutorial.start(ui.onboarding.maybeFirstRun);
+  // 每次開啟網站先播放教學與示範（可勾選「不再顯示」）；載入範例後重新整理時則略過
+  if (ui.samples.consumeReloadFlag()) ui.onboarding.maybeFirstRun();
+  else window.Tutorial.start(ui.onboarding.maybeFirstRun);
 
   App.state.refreshCredits();
   ui.risk.renderRows();

@@ -16,7 +16,8 @@
     courses: 'smart-assistant:courses',
     grades: 'smart-assistant:grades',
     target: 'smart-assistant:target',
-    settings: 'smart-assistant:settings'
+    settings: 'smart-assistant:settings',
+    sampleReload: 'smart-assistant:sample-reload'
   };
 
   function saveSettings() { dom.save(KEYS.settings, S.settings); }

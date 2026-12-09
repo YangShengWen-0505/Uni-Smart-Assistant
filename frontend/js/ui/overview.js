@@ -182,11 +182,10 @@
   function render() {
     var r = AC.analyze(S.courses, {
       settings: S.settings,
-      deptCode: S.profileDept(),
       grade: S.profileGrade(),
       limit: S.limitsMap(),
       gradCredits: S.settings.gradCredits || null,
-      domains: S.LOCAL ? window.CatalogCore.domains(window.CATALOG) : []
+      domains: Object.keys(GE.LABELS).sort().map(function (code) { return { code: code, label: GE.LABELS[code] }; })
     });
 
     // 學分概況

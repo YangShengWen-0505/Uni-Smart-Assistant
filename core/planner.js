@@ -93,7 +93,7 @@
     var c0 = ctx || {};
     return (courses || []).map(function (c) {
       var grade = gradeFor(c, c0);
-      var r = LookupCore.resolveCourse(c, c0.settings, { deptCode: c0.deptCode }, grade);
+      var r = LookupCore.resolveCourse(c, c0.settings);
       return { name: c.name, category: r.category, credits: r.credits, term: c.term || '', grade: grade };
     });
   }

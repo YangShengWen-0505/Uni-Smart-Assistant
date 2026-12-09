@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const S = require('../../core/student.js');
 const P = require('../../core/planner.js');
 const L = require('../../core/lookup.js');
-const C = require('../../core/catalog.js');
 const A = require('../../core/analysis.js');
 
 test('年級選項：一至四年級與延長修業的五、六年級', () => {
@@ -42,35 +41,6 @@ test('學期代碼可解析到六年級（五、六年級為延長修業）', ()
   assert.equal(L.gradeOfTerm('5-1'), '5');
   assert.equal(L.gradeOfTerm('6-2'), '6');
   assert.equal(L.gradeOfTerm('7-1'), null);
-});
-
-test('延長修業的課程沿用四年級的必選修與學分', () => {
-  const c = { name: '某課', category: '選修', credits: 2, deptCode: 'TEBXB', byGrade: { '4': { required: '必', credits: 3 } } };
-  assert.deepEqual(L.resolveCourse(c, {}, { deptCode: 'TEBXB' }, '5'), { category: '必修', credits: 3 });
-  assert.deepEqual(L.resolveCourse(c, {}, { deptCode: 'TEBXB' }, '6'), { category: '必修', credits: 3 });
-});
-
-test('課程查詢的年級篩選：5 年級以上沿用四年級的開課資料', () => {
-  const sections = [
-    { name: 'A', grade: '4', required: '必', deptCode: 'X', dept: '某系' },
-    { name: 'B', grade: '2', required: '必', deptCode: 'X', dept: '某系' }
-  ];
-  assert.deepEqual(L.filterSections(sections, { grade: '5' }).map((s) => s.name), ['A']);
-  assert.deepEqual(L.filterSections(sections, { grade: '2' }).map((s) => s.name), ['B']);
-  assert.equal(L.filterSections(sections, { grade: '' }).length, 2);
-});
-
-test('必修清單：5 年級以上列出四年級的必修，不會變成空白', () => {
-  const catalog = {
-    currentTerm: '115-1',
-    sections: [
-      { id: '1', term: '115-1', deptCode: 'X', courseCode: 'C1', name: '四年級必修', required: '必', grade: '4', credits: 3, domains: [], generalEd: false },
-      { id: '2', term: '115-1', deptCode: 'X', courseCode: 'C2', name: '一年級必修', required: '必', grade: '1', credits: 2, domains: [], generalEd: false }
-    ]
-  };
-  assert.deepEqual(C.requiredCoursesFor(catalog, 'X', '5').map((r) => r.name), ['四年級必修']);
-  assert.deepEqual(C.requiredCoursesFor(catalog, 'X', '1').map((r) => r.name), ['一年級必修']);
-  assert.deepEqual(C.requiredCoursesFor(catalog, 'X', null), []);
 });
 
 test('學期清單：一至四年級維持八個學期；五、六年級或已有延長修業課程時加入五、六年級學期', () => {

@@ -5,8 +5,6 @@
   "description": "大學生智慧管理助手：學分進度、及格風險、四年修課規劃（零外部套件）",
   "scripts": {
     "test": "node --test \"tests/**/*.test.js\"",
-    "serve": "node server/api/server.js",
-    "catalog": "node tools/build-catalog.js",
     "build": "node tools/build-standalone.js"
   },
   "engines": {

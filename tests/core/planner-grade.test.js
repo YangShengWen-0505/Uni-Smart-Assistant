@@ -29,40 +29,6 @@ test('低修提醒：達到下限時不提醒', () => {
   assert.ok(!w.some((m) => m.includes('低於')));
 });
 
-test('學期年級決定必選修：同一門課放在不同年級，類別可以不同', () => {
-  const course = mk('專題', 'TEBXB', '3-1', {
-    credits: 1,
-    byGrade: { '3': { required: '必', credits: 1 }, '4': { required: '選', credits: 2 } },
-  });
-  const cat3 = P.categorize([course], { deptCode: 'TEBXB' })[0];
-  assert.equal(cat3.category, '必修');
-  assert.equal(cat3.credits, 1);
-  const course4 = Object.assign({}, course, { term: '4-1' });
-  const cat4 = P.categorize([course4], { deptCode: 'TEBXB' })[0];
-  assert.equal(cat4.category, '選修');
-  assert.equal(cat4.credits, 2);
-});
-
-test('外系課程放進學期時視為選修，學分仍依該課', () => {
-  const c = mk('企管導論', 'TLCXB', '2-1', { credits: 2, category: '必修' });
-  const cat = P.categorize([c], { deptCode: 'TEBXB' })[0];
-  assert.equal(cat.category, '選修');
-  assert.equal(cat.credits, 2);
-});
-
-test('未排入學期的課程，依使用者年級判斷', () => {
-  const c = mk('A', 'TEBXB', '', { credits: 3, byGrade: { '2': { required: '選', credits: 3 } } });
-  const cat = P.categorize([c], { deptCode: 'TEBXB', grade: '2' })[0];
-  assert.equal(cat.category, '選修');
-});
-
-test('學期上限比對的是依年級換算後的學分', () => {
-  const c = mk('A', 'TEBXB', '1-1', { credits: 3, byGrade: { '1': { required: '必', credits: 6 } } });
-  const t = P.termSummary([c], 5, { deptCode: 'TEBXB' })[0];
-  assert.equal(t.credits, 6);
-  assert.equal(t.status, 'over');
-});
-
 test('既有的 categorize 與 lookup 介面相容：沒有 ctx 時仍可運作', () => {
   const c = mk('A', 'TEBXB', '1-1', { credits: 3 });
   const cat = P.categorize([c])[0];

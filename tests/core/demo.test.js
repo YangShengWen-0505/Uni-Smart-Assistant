@@ -60,27 +60,3 @@ test('權重加總超過 100 時回傳錯誤、不計算（V-003-D）；未滿 1
   assert.equal(partial.error, null);
 });
 
-// 影片中的課程必須與 data/catalog.json（115-1）的資工系（日）資料一致
-const fs = require('node:fs');
-const path = require('node:path');
-const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'catalog.json'), 'utf8'));
-
-test('影片範例系所與課程名稱、年級、必修與學分都取自快照（資工系（日）TEIXB）', () => {
-  assert.equal(D.EXAMPLE_DEPT, '資工系（日）');
-  const csie = catalog.sections.filter((r) => r.deptCode === 'TEIXB' && r.term === catalog.currentTerm);
-  const cases = [D.EXAMPLE_COURSES.calculus, D.EXAMPLE_COURSES.dataStructure, D.EXAMPLE_COURSES.programming, D.EXAMPLE_COURSES.intro, D.EXAMPLE_COURSES.lab];
-  cases.forEach((c) => {
-    const hit = csie.find((r) => r.name === c.name);
-    assert.ok(hit, c.name + ' 應該在資工系（日）的開課資料中');
-    assert.equal(hit.grade, c.grade, c.name + ' 年級');
-    assert.equal(hit.required, c.required, c.name + ' 必修');
-    assert.equal(Number(hit.credits), c.credits, c.name + ' 學分');
-  });
-});
-
-test('影片範例的通識課（哲學概論）為通識領域課程、2 學分', () => {
-  const hit = catalog.sections.find((r) => r.name === D.EXAMPLE_COURSES.philosophy.name && r.term === catalog.currentTerm);
-  assert.ok(hit, '哲學概論應該在快照中');
-  assert.equal(hit.generalEd, true);
-  assert.equal(Number(hit.credits), D.EXAMPLE_COURSES.philosophy.credits);
-});

@@ -364,7 +364,6 @@
     DC = root.DemoCore;
     CC = root.CreditCore;
     var EX = DC.EXAMPLE_COURSES;
-    var DEPT = DC.EXAMPLE_DEPT;
     var F = DC.figures();
     var NEED_A1 = F.A.finalNeeded;
     var NEED_A2 = F.A.watchNeeded;
@@ -947,43 +946,35 @@
         }
       },
       {
-        ch: 7, title: '設定系所與年級，重新播放', duration: 20000,
+        ch: 7, title: '設定入學學年，重新播放', duration: 20000,
         subs: [
-          { at: 0, text: '到「設定」選擇學院、系所與年級' },
-          { at: 6000, text: '五、六年級為延長修業，功能都能用' },
+          { at: 0, text: '到「設定」輸入入學學年' },
+          { at: 6000, text: '年級會依入學學年自動判斷，每學年升級' },
           { at: 11000, text: '之後按「教學與示範」即可重播' },
           { at: 15500, text: '勾選不再顯示，下次就不會自動跳出' },
           { at: 19000, text: '播完按「確認」，開始使用' }
         ],
         mount: function (frame) {
           frame.setActive(3);
-          var college = h('span', 'tut-input tut-select');
-          var dept = h('span', 'tut-input tut-select');
+          var enroll = h('span', 'tut-input tut-select');
           var grade = h('span', 'tut-input tut-select');
-          var note = h('div', 'tut-msg', '延長修業（五年級以上）沿用四年級的必修與開課資料，請與系所確認。');
           var check = h('span', 'tut-mockcheck');
           kids(check, [h('b', null, ''), h('span', null, '不再顯示教學與示範')]);
           var setBox = kids(h('div', 'tut-box'), [
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '學院'), college]),
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '系所'), dept]),
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '年級'), grade]),
-            note
+            kids(h('div', 'tut-line'), [h('span', 'tut-label', '入學學年'), enroll]),
+            kids(h('div', 'tut-line'), [h('span', 'tut-label', '年級'), grade])
           ]);
           kids(frame.content, [setBox, kids(h('div', 'tut-box'), [check])]);
           return {
             track: [
-              { at: 1500, el: college, click: true },
-              { at: 3300, el: dept, click: true },
+              { at: 1500, el: enroll, click: true },
               { at: 4700, el: grade, click: true },
-              { at: 7800, el: note, click: true },
               { at: 11000, el: frame.nav[4], click: true },
               { at: 15000, el: check, click: true }
             ],
             update: function (t) {
-              setSel(college, t < 1800 ? '請選擇' : DC.EXAMPLE_COLLEGE, t < 1800);
-              setSel(dept, t < 3500 ? '請選擇' : DEPT, t < 3500);
-              setSel(grade, t < 5000 ? '2 年級' : '5 年級', false);
-              note.hidden = t < 5500;
+              setSel(enroll, t < 1800 ? '請輸入' : '114', t < 1800);
+              setSel(grade, t < 5000 ? '—' : '2 年級', false);
               check.classList.toggle('on', t >= 15200);
               frame.setActive(t >= 11000 ? 4 : 3);
             }

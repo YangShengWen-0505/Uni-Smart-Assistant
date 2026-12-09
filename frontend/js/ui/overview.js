@@ -10,6 +10,7 @@
   var S = App.state;
   var AC = window.AnalysisCore;
 
+  var HC = window.HealthCore;
   var GE = window.GeneralEdCore;
   var PL = window.PlanningCore;
 
@@ -61,6 +62,15 @@
         box.appendChild(el('div', { className: 'result danger', role: 'status', style: 'margin-top:10px' }, [iconEl('alert'), el('span', { text: m })]));
       });
     }
+  }
+
+  /** 一列進度：類別標籤、文字長條圖（■□）與百分比＋說明；長條圖對螢幕閱讀器隱藏 */
+  function tbarRow(label, percent, detail) {
+    return el('div', { className: 'tbar' }, [
+      el('span', { className: 'tbar-label', text: label }),
+      el('span', { className: 'tbar-bar', 'aria-hidden': 'true', text: HC.barText(percent) }),
+      el('span', { className: 'tbar-text', text: percent + '%　' + detail })
+    ]);
   }
 
   /** v1.29：畢業條件檢查清單（達標 / 未達標 / 未設定） */
@@ -190,6 +200,13 @@
       var left = r.gradCredits - r.total;
       gradBox.appendChild(el('p', { className: 'msg', text: left > 0 ? '尚差 ' + left + ' 學分。' : '已達畢業學分。' }));
     }
+
+    // 各類別學分進度（必修、選修、通識）；未設定類別目標時只顯示占比
+    var catBox = document.getElementById('an-cat-bars');
+    catBox.textContent = '';
+    HC.categoryLines(r.byCategory, S.settings.categoryTargets || {}).forEach(function (ln) {
+      catBox.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
+    });
 
     // 每學期
     var termsBox = document.getElementById('an-terms');

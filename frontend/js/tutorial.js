@@ -34,11 +34,11 @@
   /** 章節：教學（tutorial）與三段角色示範（demo） */
   var CHAPTERS = [
     { kind: 'tutorial', label: '前導教學', short: '前導' },
-    { kind: 'demo', n: 1, label: '角色 A：快要被當的大學生', short: '角色 A' },
+    { kind: 'demo', n: 1, label: '快要被當的大學生', short: '快要被當' },
     { kind: 'tutorial', label: '成績設定：權重與及格線', short: '成績設定' },
-    { kind: 'demo', n: 2, label: '角色 B：要拿書卷獎的大學生', short: '角色 B' },
+    { kind: 'demo', n: 2, label: '要拿書卷獎的大學生', short: '要拿書卷獎' },
     { kind: 'tutorial', label: '新增課程與總覽', short: '學分與課程' },
-    { kind: 'demo', n: 3, label: '角色 C：成績中位數的大學生', short: '角色 C' },
+    { kind: 'demo', n: 3, label: '成績中位數的大學生', short: '成績中位數' },
     { kind: 'tutorial', label: '各科成績、GPA 與棄保模擬', short: '各科與 GPA' },
     { kind: 'tutorial', label: '設定與重新播放', short: '設定' }
   ];

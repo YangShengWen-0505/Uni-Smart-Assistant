@@ -29,8 +29,23 @@
    * v1.27：通識架構（大類 → 領域 → 學門），依淡江大學 114 學年度入學新生（日間學制）的規定。
    * 只統計帶有領域代碼的課（從開課查詢加入，或手動新增時選了領域的課）。
    */
+  /** 通識領域摘要（總覽）：各大類已修學分、未達標領域數，詳細內容在「通識」頁 */
   function renderGeneralEd() {
     var box = document.getElementById('an-general');
+    if (!box || !GE) return;
+    box.textContent = '';
+    var g = generalSummary();
+    var unmet = 0;
+    g.groups.forEach(function (grp) {
+      grp.subgroups.forEach(function (s) { if (!s.met) unmet++; });
+      box.appendChild(el('p', { className: 'msg', text: grp.name + '：已修 ' + grp.credits + ' / ' + grp.required + ' 學分' }));
+    });
+    box.appendChild(el('p', { className: 'msg', text: unmet > 0 ? '尚有 ' + unmet + ' 個領域未達標。' : '各領域皆已達標。' }));
+  }
+
+  /** 通識頁：完整的大類、領域與學門明細 */
+  function renderGeneralDetail() {
+    var box = document.getElementById('gen-detail');
     if (!box || !GE) return;
     box.textContent = '';
     var g = generalSummary();
@@ -210,6 +225,7 @@
     });
 
     renderGeneralEd();
+    renderGeneralDetail();
     var general = generalSummary();
     renderChecklist(r, general);
     renderAdvice(r, general);

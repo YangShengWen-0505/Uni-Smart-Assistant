@@ -69,6 +69,7 @@
     <button type="button" data-tab="overview" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>總覽</span></button>
     <button type="button" data-tab="courses"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>修課</span></button>
     <button type="button" data-tab="grades"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>成績</span></button>
+    <button type="button" data-tab="general"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>通識</span></button>
     <button type="button" data-tab="graduate"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span>畢業</span></button>
     <button type="button" data-tab="advice"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>規劃</span></button>
     <button type="button" data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg><span>設定</span></button>
@@ -137,6 +138,7 @@
     <div class="card">
       <h2>通識領域</h2>
       <div id="an-general"></div>
+      <div style="margin-top:8px"><button type="button" class="btn ghost small" data-goto="general">前往通識</button></div>
     </div>
 
     <div class="card">
@@ -185,6 +187,14 @@
       <div id="g-result"></div>
     </div>
 
+  </section>
+
+  <!-- ============ 通識：完整的通識架構明細，由總覽的通識領域卡片延伸 ============ -->
+  <section class="panel" id="panel-general" data-group="general">
+    <div class="card">
+      <h2>通識領域</h2>
+      <div id="gen-detail"></div>
+    </div>
   </section>
 
   <!-- ============ 畢業（v1.30）：畢業條件檢查，由總覽移入 ============ -->

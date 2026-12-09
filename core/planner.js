@@ -78,6 +78,14 @@
     return { value: n };
   }
 
+  /** 學期學分下限：空白表示不設定（沿用年級預設）；否則為 1–40 的整數 */
+  function parseMin(raw) {
+    if (raw === '' || raw === null || raw === undefined) return { value: null };
+    var n = Number(raw);
+    if (!isFinite(n) || n < 1 || n > 40) return { error: '學期學分下限必須介於 1–40（留空表示沿用年級預設）', value: null };
+    return { value: n };
+  }
+
   /** 課程在某學期（或未排時的預設年級）的年級 */
   function gradeFor(course, ctx) {
     return LookupCore.gradeOfTerm(course.term) || (ctx && ctx.grade) || course.grade || null;
@@ -110,7 +118,9 @@
       var items = cats.filter(function (x) { return x.term === t.key; });
       var credits = items.reduce(function (sum, x) { return sum + (Number(x.credits) || 0); }, 0);
       var grade = LookupCore.gradeOfTerm(t.key);
-      var minCredits = minCreditsForGrade(grade);
+      // 使用者在設定頁填的學期下限優先；未填則沿用年級預設（低修規定）
+      var customMin = limitFor(ctx && ctx.settings ? ctx.settings.semesterMins : null, t.key);
+      var minCredits = customMin !== null ? customMin : minCreditsForGrade(grade);
       var lim = limitFor(limit, t.key);
       var status = lim === null ? 'unset' : (credits > lim ? 'over' : 'ok');
       return {
@@ -123,6 +133,7 @@
         limit: lim,
         status: status,
         minCredits: minCredits,
+        minCustom: customMin !== null,
         belowMin: minCredits !== null && list.length > 0 && credits < minCredits
       };
     });
@@ -173,7 +184,9 @@
       if (t.status === 'over') {
         out.push(t.label + ' 學分 ' + t.credits + '，超過上限 ' + t.limit + ' 學分。');
       }
-      if (t.belowMin) {
+      if (t.belowMin && t.minCustom) {
+        out.push(t.label + ' 學分 ' + t.credits + '，低於設定的學期下限 ' + t.minCredits + ' 學分。');
+      } else if (t.belowMin) {
         out.push(t.label + ' 學分 ' + t.credits + '，低於 ' + t.grade + ' 年級下限 ' + t.minCredits +
           ' 學分（低修規定：' + StudentCore.minCreditsRuleShort() + '）。');
       }
@@ -199,6 +212,7 @@
     termsFor: termsFor,
     minCreditsForGrade: minCreditsForGrade,
     parseLimit: parseLimit,
+    parseMin: parseMin,
     categorize: categorize,
     termSummary: termSummary,
     unscheduled: unscheduled,

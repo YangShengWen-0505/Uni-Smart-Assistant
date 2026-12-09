@@ -23,6 +23,25 @@ test('低修提醒：某學期有課但低於該年級下限才提醒；沒有�
   assert.ok(!w.some((m) => m.includes('一下')), '一下沒有課，不提醒');
 });
 
+test('學期下限可由使用者設定；未設定時沿用年級預設', () => {
+  const courses = [mk('A', 'TEBXB', '1-1', { credits: 12 })];
+  const custom = P.termSummary(courses, null, { settings: { semesterMins: { '1-1': 15 } }, grade: '1' }).find((x) => x.key === '1-1');
+  assert.equal(custom.minCredits, 15);
+  assert.equal(custom.belowMin, true);
+  const def = P.termSummary(courses, null, { settings: {}, grade: '1' }).find((x) => x.key === '1-1');
+  assert.equal(def.minCredits, 12);
+  assert.equal(def.belowMin, false);
+  const w = P.warnings(courses, null, { settings: { semesterMins: { '1-1': 15 } }, grade: '1', deptCode: 'TEBXB' });
+  assert.ok(w.some((m) => m.includes('低於設定的學期下限 15 學分')));
+});
+
+test('parseMin：留空為未設定，範圍 1–40', () => {
+  assert.equal(P.parseMin('').value, null);
+  assert.equal(P.parseMin('12').value, 12);
+  assert.ok(P.parseMin('0').error);
+  assert.ok(P.parseMin('41').error);
+});
+
 test('低修提醒：達到下限時不提醒', () => {
   const courses = [mk('A', 'TEBXB', '1-1', { credits: 12 })];
   const w = P.warnings(courses, null, { deptCode: 'TEBXB' });

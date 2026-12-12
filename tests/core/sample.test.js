@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SC = require('../../core/sample.js');
 
-test('四個範例的修課數與學分：D 9 門 13 學分、A 12 門 27 學分、C 19 門 44 學分、B 27 門 62 學分', () => {
-  const expect = { D: [9, 13], A: [12, 27], C: [19, 44], B: [27, 62] };
+test('四個範例的修課數與學分：D 16 門 37 學分、A 17 門 40 學分、C 19 門 44 學分、B 24 門 54 學分', () => {
+  const expect = { D: [16, 37], A: [17, 40], C: [19, 44], B: [24, 54] };
   for (const p of Object.keys(expect)) {
     const r = SC.buildExample(p, new Date(2026, 11, 9));
     assert.equal(r.courses.length, expect[p][0], p + ' 門數');

@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SC = require('../../core/sample.js');
 
-test('三個範例的修課數與學分：A 15 門 37 學分、B 20 門 45 學分、C 10 門 24 學分', () => {
-  const expect = { A: [15, 37], B: [20, 45], C: [10, 24] };
+test('四個範例的修課數與學分：A 15 門 37 學分、B 20 門 45 學分、C 10 門 24 學分、D 17 門 39 學分', () => {
+  const expect = { A: [15, 37], B: [20, 45], C: [10, 24], D: [17, 39] };
   for (const p of Object.keys(expect)) {
     const r = SC.buildExample(p, new Date(2026, 11, 9));
     assert.equal(r.courses.length, expect[p][0], p + ' 門數');
@@ -14,12 +14,13 @@ test('三個範例的修課數與學分：A 15 門 37 學分、B 20 門 45 學�
 });
 
 test('範例每個有課的學期，學分都落在該年級的下限與上限之間（不低於下限、不高於上限）', () => {
-  for (const p of ['A', 'B', 'C']) {
+  for (const p of ['A', 'B', 'C', 'D']) {
     const r = SC.buildExample(p, new Date(2026, 11, 9));
     const mins = r.settings.semesterMins;
     const limits = r.settings.semesterLimits;
     const perTerm = {};
-    r.courses.forEach((c) => { perTerm[c.term] = (perTerm[c.term] || 0) + c.credits; });
+    // 尚未排入學期的課（term 為空）不計入學期學分，不做上下限判斷
+    r.courses.filter((c) => c.term).forEach((c) => { perTerm[c.term] = (perTerm[c.term] || 0) + c.credits; });
     for (const term of Object.keys(perTerm)) {
       assert.ok(perTerm[term] >= mins[term], `${p} ${term} 學分 ${perTerm[term]} 低於下限 ${mins[term]}`);
       assert.ok(perTerm[term] <= limits[term], `${p} ${term} 學分 ${perTerm[term]} 高於上限 ${limits[term]}`);
@@ -40,8 +41,14 @@ test('範例會填好所有設定項目（學分上下限、類別目標、畢�
   assert.ok(s.gpaThreshold > 0);
 });
 
+test('極端範例 D 的提醒來源：沒有任何選修學分、有一門課尚未排入學期', () => {
+  const r = SC.buildExample('D', new Date(2026, 11, 9));
+  assert.equal(r.courses.filter((c) => c.category === '選修').length, 0);
+  assert.equal(r.courses.filter((c) => !c.term).length, 1);
+});
+
 test('範例通識課的領域代碼都是有效代碼（不得為空值）', () => {
-  for (const p of ['A', 'B', 'C']) {
+  for (const p of ['A', 'B', 'C', 'D']) {
     SC.buildExample(p, new Date(2026, 11, 9)).courses
       .filter((c) => c.generalEd)
       .forEach((c) => {

@@ -246,13 +246,14 @@
     renderChecklist(r, general);
     renderAdvice(r, general);
 
-    // 提醒
+    // 提醒：學分規則的提醒，加上通識超過「每學門至多兩科四學分」的提醒
     var warnBox = document.getElementById('an-warn');
     warnBox.textContent = '';
-    if (r.warnings.length === 0) {
+    var allWarnings = r.warnings.concat(general.warnings || []);
+    if (allWarnings.length === 0) {
       warnBox.appendChild(el('div', { className: 'empty', text: '目前沒有提醒。' }));
     } else {
-      r.warnings.forEach(function (m) {
+      allWarnings.forEach(function (m) {
         warnBox.appendChild(el('div', { className: 'result watch', role: 'status' }, [iconEl('alert'), el('span', { text: m })]));
       });
     }

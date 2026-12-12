@@ -169,11 +169,17 @@
         setMsg(msg, '通識領域只適用於類別為「通識」的課程', true);
         return;
       }
+      // 防呆：課程一定要排入學年與學期（「未排入學期」只允許既有資料，不允許新增）
+      var term = document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value;
+      if (!window.LookupCore.gradeOfTerm(term)) {
+        setMsg(msg, '請選擇學年與學期，課程必須排入學期才會計入學期學分。', true);
+        return;
+      }
       S.courses.push({
         name: course.name,
         category: course.category,
         credits: Number(course.credits),
-        term: document.getElementById('c-grade').value + '-' + document.getElementById('c-sem').value,
+        term: term,
         domainCodes: domain ? [domain] : []
       });
       domainSelect.value = '';

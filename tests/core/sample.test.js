@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SC = require('../../core/sample.js');
 
-test('四個範例的修課數與學分：A 15 門 37 學分、B 20 門 45 學分、C 10 門 24 學分、D 17 門 39 學分', () => {
-  const expect = { A: [15, 37], B: [20, 45], C: [10, 24], D: [17, 39] };
+test('四個範例的修課數與學分：D 9 門 13 學分、A 12 門 27 學分、C 19 門 44 學分、B 27 門 62 學分', () => {
+  const expect = { D: [9, 13], A: [12, 27], C: [19, 44], B: [27, 62] };
   for (const p of Object.keys(expect)) {
     const r = SC.buildExample(p, new Date(2026, 11, 9));
     assert.equal(r.courses.length, expect[p][0], p + ' 門數');
@@ -41,10 +41,25 @@ test('範例會填好所有設定項目（學分上下限、類別目標、畢�
   assert.ok(s.gpaThreshold > 0);
 });
 
-test('極端範例 D 的提醒來源：沒有任何選修學分、有一門課尚未排入學期', () => {
+test('極端範例 D 的提醒來源：沒有任何選修學分；通識在兩個學門超過「每學門至多兩科四學分」', () => {
   const r = SC.buildExample('D', new Date(2026, 11, 9));
   assert.equal(r.courses.filter((c) => c.category === '選修').length, 0);
-  assert.equal(r.courses.filter((c) => !c.term).length, 1);
+  const byCode = {};
+  r.courses.filter((c) => c.generalEd).forEach((c) => c.domainCodes.forEach((code) => {
+    byCode[code] = byCode[code] || { count: 0, credits: 0 };
+    byCode[code].count += 1;
+    byCode[code].credits += c.credits;
+  }));
+  const over = Object.keys(byCode).filter((k) => byCode[k].count > 2 || byCode[k].credits > 4);
+  assert.deepEqual(over.sort(), ['A02', 'A11']);
+});
+
+test('範例所有課程都排入學期（新增課程的防呆：不允許未排入學期）', () => {
+  for (const p of ['A', 'B', 'C', 'D']) {
+    SC.buildExample(p, new Date(2026, 11, 9)).courses.forEach((c) => {
+      assert.match(c.term, /^[1-6]-[12]$/, `${p} ${c.name} 未排入學期`);
+    });
+  }
 });
 
 test('範例通識課的領域代碼都是有效代碼（不得為空值）', () => {

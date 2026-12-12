@@ -87,10 +87,56 @@
     });
   }
 
+  // ---------- 各類別學分目標（總覽進度、畢業條件檢查使用） ----------
+  var CATEGORY_INPUTS = { '必修': 'ct-required', '選修': 'ct-elective', '通識': 'ct-general' };
+
+  function fillCategoryTargets() {
+    var t = S.settings.categoryTargets || {};
+    Object.keys(CATEGORY_INPUTS).forEach(function (cat) {
+      document.getElementById(CATEGORY_INPUTS[cat]).value = t[cat] ? String(t[cat]) : '';
+    });
+  }
+
+  /** 三個類別的目標：留空或 0 表示不設定；有效值儲存後整體重畫 */
+  function saveCategoryTargets() {
+    var msg = document.getElementById('ct-msg');
+    var next = {};
+    var err = null;
+    Object.keys(CATEGORY_INPUTS).forEach(function (cat) {
+      var raw = document.getElementById(CATEGORY_INPUTS[cat]).value.trim();
+      if (raw === '') return;
+      var n = Number(raw);
+      if (!isFinite(n) || n < 0 || n > 300) err = err || cat + '目標必須介於 0–300（留空表示不設定）。';
+      else if (n > 0) next[cat] = n;
+    });
+    if (err) { setMsg(msg, err, true); return; }
+    S.settings.categoryTargets = next;
+    S.saveSettings();
+    setMsg(msg, '已儲存類別學分目標。');
+    S.refreshCredits();
+  }
+
+  function initCategoryTargets() {
+    Object.keys(CATEGORY_INPUTS).forEach(function (cat) {
+      document.getElementById(CATEGORY_INPUTS[cat]).addEventListener('change', saveCategoryTargets);
+    });
+    // 按 Enter 不要讓表單送出（否則整頁重新載入）
+    document.getElementById('ct-form').addEventListener('submit', function (e) { e.preventDefault(); });
+    fillCategoryTargets();
+  }
+
+  /** GPA 門檻與等第對照表的實際邏輯在 gradebook.js（元素 id 不變，只是搬到設定頁顯示）；這裡只擋住 Enter 送出 */
+  function initGpaForms() {
+    document.getElementById('gpa-threshold-form').addEventListener('submit', function (e) { e.preventDefault(); });
+    document.getElementById('risk-form').addEventListener('submit', function (e) { e.preventDefault(); });
+  }
+
   function init() {
     initRiskThresholds();
     initProfile();
     initForeignToggle();
+    initCategoryTargets();
+    initGpaForms();
   }
 
   App.ui.settings = { init: init, fillProfile: fillProfile };

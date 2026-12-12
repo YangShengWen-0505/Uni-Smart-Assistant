@@ -135,14 +135,14 @@
     </div>
 
     <div class="card">
-      <h2>通識領域</h2>
-      <div id="an-general"></div>
-      <div style="margin-top:8px"><button type="button" class="btn ghost small" data-goto="general">前往通識</button></div>
+      <h2>提醒</h2>
+      <div id="an-warn"></div>
     </div>
 
     <div class="card">
-      <h2>提醒</h2>
-      <div id="an-warn"></div>
+      <h2>通識領域</h2>
+      <div id="an-general"></div>
+      <div style="margin-top:8px"><button type="button" class="btn ghost small" data-goto="general">前往通識</button></div>
     </div>
   </section>
 
@@ -230,6 +230,15 @@
       <form class="row" id="grad-form" autocomplete="off">
         <label>畢業學分（選填）<input class="num" id="an-grad" type="number" min="1" max="300" step="1" placeholder="未設定"></label>
       </form>
+      <h3 class="card-title-sm" style="margin-top:12px">各類別學分目標</h3>
+      <p class="hint">用於總覽與畢業條件檢查的類別進度；留空表示不設定。</p>
+      <form class="row" id="ct-form" autocomplete="off">
+        <label>必修目標<input class="num" id="ct-required" type="number" min="0" max="300" step="1" placeholder="未設定"></label>
+        <label>選修目標<input class="num" id="ct-elective" type="number" min="0" max="300" step="1" placeholder="未設定"></label>
+        <label>通識目標<input class="num" id="ct-general" type="number" min="0" max="300" step="1" placeholder="未設定"></label>
+      </form>
+      <p class="msg" id="ct-msg" role="status"></p>
+
       <h3 class="card-title-sm" style="margin-top:12px">每學期學分上下限（依年級）</h3>
       <div id="term-table" class="term-table"></div>
       <p class="msg" id="p-msg" role="status"></p>
@@ -252,6 +261,25 @@
         <button class="btn ghost small" id="r-reset" type="button">恢復預設</button>
       </form>
       <p class="msg" id="r-msg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2>GPA 門檻與等第對照表</h2>
+      <p class="hint">示範用的 4.3 制對照表，各校規定不同，請以教務處公告為準。門檻與對照表用於「成績」頁的 GPA 判斷。</p>
+      <form class="row" id="gpa-threshold-form" autocomplete="off">
+        <label>GPA 門檻（示範）<input class="num" id="gpa-threshold" type="number" min="0" max="10" step="0.1"></label>
+      </form>
+      <h3 class="card-title-sm" style="margin-top:12px">等第對照表（可修改）</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>等第</th><th class="num">分數下限</th><th class="num">積點</th></tr></thead>
+          <tbody id="gpa-scale"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" id="gpa-reset" type="button">恢復示範對照表</button>
+      </div>
+      <p class="msg" id="gpa-msg" role="status"></p>
     </div>
 
     <div class="card">
@@ -316,28 +344,15 @@
 
     <div class="card">
       <h2>GPA 與門檻</h2>
-      <p class="hint">示範用的 4.3 制對照表，各校規定不同，請以教務處公告為準。GPA 只計入權重全部輸入完成的課程。</p>
+      <p class="hint">GPA 只計入權重全部輸入完成的課程。門檻與等第對照表請在「設定」頁調整。</p>
       <form class="row" id="gpa-form" autocomplete="off">
         <label>學期<select id="gpa-term"></select></label>
-        <label>GPA 門檻（示範）<input class="num" id="gpa-threshold" type="number" min="0" max="10" step="0.1"></label>
       </form>
       <div id="gpa-result" style="margin-top:8px"></div>
 
       <h3 class="card-title-sm" style="margin-top:14px">各學期 GPA</h3>
       <p class="hint">依學期分別計算，不受上方學期篩選影響。條形以 4.3 制為滿分換算，僅供比較。</p>
       <div id="gpa-trend"></div>
-
-      <h3 class="card-title-sm" style="margin-top:14px">等第對照表（可修改）</h3>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>等第</th><th class="num">分數下限</th><th class="num">積點</th></tr></thead>
-          <tbody id="gpa-scale"></tbody>
-        </table>
-      </div>
-      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn ghost small" id="gpa-reset" type="button">恢復示範對照表</button>
-      </div>
-      <p class="msg" id="gpa-msg" role="status"></p>
     </div>
 
     <div class="card">

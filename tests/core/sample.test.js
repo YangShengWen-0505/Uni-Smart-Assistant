@@ -4,12 +4,50 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const SC = require('../../core/sample.js');
 
-test('三個範例的修課數與學分：A 3 門 8 學分、B 12 門 33 學分、C 5 門 13 學分', () => {
-  const expect = { A: [3, 8], B: [12, 33], C: [5, 13] };
+test('三個範例的修課數與學分：A 15 門 37 學分、B 20 門 45 學分、C 10 門 24 學分', () => {
+  const expect = { A: [15, 37], B: [20, 45], C: [10, 24] };
   for (const p of Object.keys(expect)) {
     const r = SC.buildExample(p, new Date(2026, 11, 9));
     assert.equal(r.courses.length, expect[p][0], p + ' 門數');
     assert.equal(r.courses.reduce((n, c) => n + c.credits, 0), expect[p][1], p + ' 學分');
+  }
+});
+
+test('範例每個有課的學期，學分都落在該年級的下限與上限之間（不低於下限、不高於上限）', () => {
+  for (const p of ['A', 'B', 'C']) {
+    const r = SC.buildExample(p, new Date(2026, 11, 9));
+    const mins = r.settings.semesterMins;
+    const limits = r.settings.semesterLimits;
+    const perTerm = {};
+    r.courses.forEach((c) => { perTerm[c.term] = (perTerm[c.term] || 0) + c.credits; });
+    for (const term of Object.keys(perTerm)) {
+      assert.ok(perTerm[term] >= mins[term], `${p} ${term} 學分 ${perTerm[term]} 低於下限 ${mins[term]}`);
+      assert.ok(perTerm[term] <= limits[term], `${p} ${term} 學分 ${perTerm[term]} 高於上限 ${limits[term]}`);
+    }
+  }
+});
+
+test('範例會填好所有設定項目（學分上下限、類別目標、畢業學分、風險門檻、GPA 門檻）', () => {
+  const s = SC.buildExample('B', new Date(2026, 11, 9)).settings;
+  assert.equal(s.gradCredits, 128);
+  assert.equal(Object.keys(s.semesterMins).length, 8);   // 一至四年級、上下學期的下限
+  assert.equal(Object.keys(s.semesterLimits).length, 12); // 一至六年級、上下學期的上限
+  assert.deepEqual(Object.keys(s.categoryTargets).sort(), ['必修', '通識', '選修']);
+  assert.equal(s.categoryTargets['必修'] + s.categoryTargets['選修'] + s.categoryTargets['通識'], 128);
+  assert.equal(s.countForeignLanguageAsGeneralEd, true);
+  assert.equal(s.riskWatch, 70);
+  assert.equal(s.riskDanger, 85);
+  assert.ok(s.gpaThreshold > 0);
+});
+
+test('範例通識課的領域代碼都是有效代碼（不得為空值）', () => {
+  for (const p of ['A', 'B', 'C']) {
+    SC.buildExample(p, new Date(2026, 11, 9)).courses
+      .filter((c) => c.generalEd)
+      .forEach((c) => {
+        assert.ok(c.domainCodes.length > 0, `${p} ${c.name} 沒有領域代碼`);
+        c.domainCodes.forEach((code) => assert.match(code, /^A\d{2}$/, `${p} ${c.name} 代碼 ${code}`));
+      });
   }
 });
 

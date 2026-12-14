@@ -1,35 +1,51 @@
 /*
- * 教學與示範影片框（規劃.md 的 US-009）
+ * 教學與示範影片框
  *
  * 每次開啟網站都會先跳出；可勾選「不再顯示教學與示範」，或按「跳過新手教學」略過本次。
  * 所有影片都播完後，「跳過新手教學」會變成「確認」。
  *
- * 影片不是 MP4 檔，而是以程式即時繪製的示範畫面：畫面與實際功能相同，
- * 數字由 core/demo.js 計算（與核心邏輯一致，見 tests/core/demo.test.js），不需要額外的影片檔。
+ * 影片不是 MP4 檔，而是以程式即時繪製的示範畫面。畫面的外觀與文字沿用真實頁面的版型與 CSS class（app.css），
+ * 數字與文字由 core/*.js 的同一套函式計算，資料來自 core/sample.js 的範例（側欄的四個範例按鈕）。
+ * 因此影片中的每個數字，載入同一個範例後，真實網站都會顯示相同的結果。
  *
- * 結構：前導教學 → 角色 A 示範 → 成績設定教學 → 角色 B 示範 → 學分與課程教學 → 角色 C 示範 → 設定與重新播放
+ * 結構：前導教學 → 快要被當（範例 A）→ 成績設定 → 要拿書卷獎（範例 B）→ 修課與學期規劃（範例 A）
+ *       → 成績中位數（範例 C）→ 各科成績、GPA 與棄保模擬（範例 B）→ 設定與重新播放
  *
  * 對外介面：window.Tutorial.start(onClosed)、open()、close()、seek(場景, 毫秒)、isHidden()
  */
 (function (root) {
   'use strict';
 
-  var DC = null;   // core/demo.js（在 buildScenes 時取得）
-  var CC = null;   // core/credits.js
-
   var KEY_HIDE = 'smart-assistant:tutorial:hide';
   var SPEED = 1.5;     // 播放速度倍率（1 = 原速）；字幕、游標與各段都會等比加快
   var MOVE_MS = 700;   // 游標移動時間
   var PRESS_MS = 350;  // 點擊的漣漪時間
 
-  var NAV = ['總覽', '修課', '成績', '設定', '教學與示範'];
+  /** 側欄功能（順序與真實側欄相同；data-tab 對應 index.html） */
+  var NAV = ['總覽', '修課', '成績', '通識', '畢業', '規劃', '設定'];
+  var NAV_ICON = ['chart', 'book', 'alert', 'grid', 'star', 'calendar', 'building'];
+  /** 各頁面的標題（與真實頁面的第一個 h2 相同） */
+  var NAV_TITLE = ['畢業進度', '已選課程', '及格線與成績項目', '通識領域', '畢業條件檢查', '下學期規劃建議', '入學學年與年級'];
   var NAV_DESC = [
-    '總覽：總學分、各類別學分與占比、每學期是否超過上限，以及畢業學分進度。',
-    '修課：新增課程（可選年級與學期）、指定每門課的學期。',
-    '成績：輸入成績，算出剩下的項目需要的分數與風險等級；也能比較三種目標方案、記錄各科成績，並換算 GPA 與棄保模擬。',
-    '設定：填入入學學年（自動判斷年級）、畢業學分、各類別學分目標、每學期學分上下限，並可調整風險門檻、GPA 門檻與等第對照表。',
-    '教學與示範：隨時可以重新播放這段影片。'
+    '總覽：總學分、畢業進度、各類別學分、每學期學分與提醒',
+    '修課：依學年學期新增與刪除課程，並可查看學期規劃',
+    '成績：及格風險、目標與方案比較，以及各科成績與 GPA',
+    '通識：依通識架構檢查各大類、領域與學門是否達標',
+    '畢業：逐項檢查總學分、類別目標與通識架構',
+    '規劃：依剩餘學分，建議下學期優先修哪些類別',
+    '設定：入學學年、學分目標、學期上下限、風險門檻與 GPA 門檻'
   ];
+  var GRADE_SUB = ['及格風險', '目標與方案', '各科成績'];
+  var COURSE_SUB = ['已選課程', '學期規劃'];
+
+  /** 側欄的四個範例按鈕（順序與 index.html 的 #sample-group 相同，title 為真實按鈕的提示文字） */
+  var SAMPLES = [
+    { p: 'D', label: '極端範例的大學生', title: '沒有選修學分、有課尚未排入學期，總覽會出現提醒' },
+    { p: 'A', label: '快要被當的大學生', title: '期中偏低，查看風險預警與各項目需要的分數' },
+    { p: 'C', label: '成績中位數的大學生', title: '查看四年規劃與各學期學分' },
+    { p: 'B', label: '要拿書卷獎的大學生', title: '查看目標分數與方案比較' }
+  ];
+  var SAMPLE_NAME = { A: '快要被當的大學生', B: '要拿書卷獎的大學生', C: '成績中位數的大學生', D: '極端範例的大學生' };
 
   /** 章節：教學（tutorial）與三段角色示範（demo） */
   var CHAPTERS = [
@@ -37,130 +53,110 @@
     { kind: 'demo', n: 1, label: '快要被當的大學生', short: '快要被當' },
     { kind: 'tutorial', label: '成績設定：權重與及格線', short: '成績設定' },
     { kind: 'demo', n: 2, label: '要拿書卷獎的大學生', short: '要拿書卷獎' },
-    { kind: 'tutorial', label: '新增課程與總覽', short: '學分與課程' },
+    { kind: 'tutorial', label: '修課、學期規劃與上下限', short: '修課與規劃' },
     { kind: 'demo', n: 3, label: '成績中位數的大學生', short: '成績中位數' },
     { kind: 'tutorial', label: '各科成績、GPA 與棄保模擬', short: '各科與 GPA' },
     { kind: 'tutorial', label: '設定與重新播放', short: '設定' }
   ];
 
-  var PERSONAS = [
-    { k: 'A', title: '快要被當的大學生', desc: '知道各科還要多少分才及格，並及早收到風險預警。' },
-    { k: 'B', title: '要拿書卷獎的大學生', desc: '算出目標分數需要的成績，比較不同的分數配置。' },
-    { k: 'C', title: '成績中位數的大學生', desc: '規劃四年修課進度，確認學分平衡且不超過上限。' }
-  ];
-
-  var LEVEL_TEXT = {
-    safe: '安全', achieved: '已達及格', watch: '注意', danger: '警告',
-    failed: '無法及格', no_data: '尚未輸入', invalid: '設定有誤'
-  };
+  var RISK_ICON = { safe: 'check', achieved: 'check', watch: 'alert', danger: 'alert', failed: 'x', invalid: 'x', no_data: 'info' };
+  var PRIORITY_TEXT = { high: '高', mid: '中', low: '低' };
 
   var CURSOR_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
     '<path d="M3 2 L3 19 L7.5 14.8 L10.4 21.2 L13.2 20 L10.4 13.7 L16.5 13.7 Z" fill="#221B17" stroke="#FFF9F1" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 
   var CSS = [
     '.tut-overlay{position:fixed;inset:0;z-index:120;background:rgba(34,27,23,.55);display:flex;align-items:center;justify-content:center;padding:12px;}',
-    '.tut-overlay[hidden],.tut-card [hidden]{display:none!important;}',
-    '.tut-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);width:100%;max-width:920px;max-height:calc(100vh - 24px);overflow-y:auto;padding:18px 18px 14px;box-shadow:0 18px 48px rgba(34,27,23,.25);font-family:var(--font);color:var(--text);}',
+    '.tut-overlay[hidden]{display:none!important;}',
+    '.tut-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);width:100%;max-width:960px;max-height:calc(100vh - 24px);overflow-y:auto;padding:16px 16px 12px;box-shadow:0 18px 48px rgba(34,27,23,.25);font-family:var(--font);color:var(--text);}',
     '.tut-eyebrow{font-size:.8rem;color:var(--muted);font-weight:700;letter-spacing:.02em;}',
-    '.tut-title{font-size:1.15rem;font-weight:800;letter-spacing:-.01em;margin:2px 0 10px;}',
-    '.tut-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}',
-    '.tut-chip{border:1px solid var(--border);background:var(--paper);color:var(--muted);border-radius:999px;padding:3px 11px;font:inherit;font-size:.8rem;cursor:pointer;}',
+    '.tut-title{font-size:1.1rem;font-weight:800;letter-spacing:-.01em;margin:2px 0 8px;}',
+    '.tut-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}',
+    '.tut-chip{border:1px solid var(--border);background:var(--paper,#FFFCF7);color:var(--muted);border-radius:999px;padding:3px 11px;font:inherit;font-size:.8rem;cursor:pointer;}',
     '.tut-chip[aria-current="step"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);}',
-    '.tut-stage{position:relative;height:clamp(260px,min(54vw,52vh),470px);background:var(--neutral);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;}',
-    '.tut-win{position:absolute;left:0;right:0;top:0;bottom:78px;display:grid;grid-template-columns:150px minmax(0,1fr);}',
-    '.tut-nav{background:var(--nav);color:var(--nav-text);padding:10px 8px;display:flex;flex-direction:column;gap:3px;font-size:12px;}',
-    '.tut-nav-item{padding:5px 8px;border-radius:8px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    '.tut-nav-item.on{background:rgba(255,249,241,.12);color:#FFF9F1;border-left-color:var(--accent);font-weight:700;}',
-    '.tut-nav-item.special{margin-top:auto;border:1px dashed rgba(237,230,220,.4);text-align:center;}',
-    '.tut-nav-item.special.on{border-style:solid;}',
-    '.tut-content{padding:12px 14px;overflow-y:auto;font-size:13px;min-width:0;position:relative;display:flex;flex-direction:column;gap:9px;}',
-    '.tut-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;transition:border-color .2s;}',
-    '.tut-box.hl{border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,147,73,.2);}',
-    '.tut-personas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}',
-    '.tut-personas .tut-hint{min-height:3.2em;}',
-    '.tut-line,.tut-field{display:flex;align-items:center;gap:8px;margin:4px 0;flex-wrap:wrap;}',
-    '.tut-label{color:var(--muted);font-size:12.5px;min-width:3em;}',
-    '.tut-hint{color:var(--muted);font-size:12.5px;}',
-    '.tut-input{display:inline-flex;align-items:center;white-space:nowrap;min-width:56px;height:26px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:13px;}',
-    '.tut-input.ph{color:var(--muted);font-style:italic;}',
-    '.tut-input.hl{border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,147,73,.25);}',
-    '.tut-course{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--border);border-radius:10px;padding:6px 10px;}',
-    '.tut-course-name{font-weight:800;}',
-    '.tut-course-info{font-size:12px;color:var(--muted);}',
-    '.tut-chips-course{display:flex;flex-direction:column;gap:3px;margin-top:6px;}',
-    '.tut-course-chip{font-size:11.5px;background:var(--primary);color:var(--on-primary);border-radius:6px;padding:2px 6px;}',
-    '.tut-select{min-width:124px;justify-content:space-between;}',
-    '.tut-select::after{content:"▾";color:var(--muted);margin-left:8px;}',
-    '.tut-table{width:100%;border-collapse:collapse;}',
-    '.tut-table th,.tut-table td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);font-size:12.5px;white-space:nowrap;}',
-    '.tut-table th{color:var(--muted);font-weight:600;}',
-    '.tut-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;margin-right:4px;}',
-    '.tut-pill.safe,.tut-pill.achieved,.tut-pill.ok{background:var(--ok-soft);color:var(--ok);}',
-    '.tut-pill.watch{background:var(--attn-soft);color:var(--attn);}',
-    '.tut-pill.danger,.tut-pill.failed,.tut-pill.over{background:var(--danger-soft);color:var(--danger);}',
-    '.tut-pill.no_data,.tut-pill.none{background:var(--track);color:var(--muted);}',
-    '.tut-msg{font-size:12.5px;color:var(--muted);min-height:1.2em;margin:2px 0 0;}',
-    '.tut-msg.err{color:var(--danger);}',
-    '.tut-result{font-size:13px;margin-top:6px;}',
-    '.tut-badge{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--primary);color:var(--on-primary);align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:0 0 auto;}',
-    '.tut-phead{display:flex;align-items:center;gap:8px;margin-bottom:4px;}',
-    '.tut-ptitle{font-weight:800;font-size:14px;}',
-    '.tut-tag{display:inline-block;margin-top:6px;font-size:11.5px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 8px;}',
-    '.tut-form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;}',
-    '.tut-fakebtn{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:8px;background:var(--primary);color:var(--on-primary);font-size:12.5px;font-weight:700;}',
-    '.tut-rowline{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px;}',
-    '.tut-bar-row{display:grid;grid-template-columns:70px minmax(0,1fr) 120px;align-items:center;gap:8px;margin:6px 0;font-size:12.5px;}',
-    '.tut-bar{height:12px;background:var(--track);border-radius:999px;overflow:hidden;}',
-    '.tut-bar > div{height:100%;width:0;background:var(--primary);border-radius:999px;}',
-    '.tut-bar > div.alt{background:var(--accent);}',
-    '.tut-terms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}',
-    '.tut-term{border:1px solid var(--border);border-radius:10px;padding:7px 8px;background:#fff;}',
-    '.tut-term-name{font-weight:700;font-size:12.5px;}',
-    '.tut-term-cred{font-size:17px;font-weight:800;margin:2px 0;}',
-    '.tut-schemes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;}',
-    '.tut-scheme{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:#fff;min-height:88px;}',
-    '.tut-scheme.hl{border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,147,73,.25);}',
-    '.tut-scheme-title{font-weight:800;}',
-    '.tut-scheme-w{font-size:11.5px;color:var(--muted);margin:2px 0 6px;}',
-    '.tut-scheme-res{font-size:13px;font-weight:700;}',
-    '.tut-star{color:var(--attn);font-weight:800;font-size:12px;margin-left:4px;}',
-    '.tut-results{margin-top:12px;}',
-    '.tut-stack{flex-direction:column;align-items:flex-start;gap:4px;}',
-    '.tut-result{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;margin:6px 0;border-left:3px solid;border-radius:var(--radius-ctl);font-size:13px;line-height:1.5;}',
-    '.tut-result .icon{width:16px;height:16px;flex:0 0 auto;margin-top:3px;}',
-    '.tut-result>span{flex:1 1 auto;min-width:0;}',
-    '.tut-result.needed{background:var(--attn-soft);border-left-color:var(--attn);color:#5A2C1C;}',
-    '.tut-result.achieved{background:var(--ok-soft);border-left-color:var(--ok);color:#1F4D3A;}',
-    '.tut-result.impossible{background:var(--danger-soft);border-left-color:var(--danger);color:#5C2222;}',
-    '.tut-badge{display:inline-flex;align-items:center;gap:4px;font-weight:700;margin-left:8px;white-space:nowrap;color:var(--accent);}',
-    '.tut-badge .icon{width:14px;height:14px;}',
-    '.tut-btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}',
-    '.tut-btn.danger{color:var(--danger);border-color:var(--danger);background:var(--danger-soft);}',
-    '.tut-mockcheck{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;}',
-    '.tut-mockcheck b{display:inline-flex;width:14px;height:14px;border:1px solid var(--muted);border-radius:3px;align-items:center;justify-content:center;font-size:10px;color:var(--on-primary);}',
-    '.tut-mockcheck.on b{background:var(--primary);border-color:var(--primary);}',
-    '.tut-caption{position:absolute;left:0;right:0;bottom:0;height:78px;display:flex;align-items:center;padding:8px 18px;background:var(--primary);color:#FFF9F1;font-size:14.5px;line-height:1.55;overflow:hidden;}',
+    '.tut-stage{position:relative;height:clamp(330px,min(60vw,62vh),520px);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;}',
+    /* 畫面框：與真實頁面相同的側欄與內容區，整個框不接受滑鼠操作 */
+    '.tut-win{position:absolute;left:0;right:0;top:0;bottom:76px;display:flex;pointer-events:none;overflow:hidden;}',
+    '.tut-side{width:172px;flex:0 0 auto;background:var(--nav);color:var(--nav-text);padding:10px 10px;display:flex;flex-direction:column;gap:1px;overflow:hidden;}',
+    '.tut-brand{font-weight:800;color:#FFF9F1;padding:0 8px 4px;font-size:.86rem;line-height:1.3;}',
+    '.tut-side .side-nav{display:flex;flex-direction:column;gap:1px;}',
+    '.tut-side .side-nav button{font-size:.78rem;padding:2px 8px;}',
+    '.tut-side .side-nav .icon{width:16px;height:16px;}',
+    '.tut-sbtn{display:flex;align-items:center;gap:8px;width:100%;margin-top:2px;border:1px dashed rgba(237,230,220,.35);background:transparent;color:var(--nav-text);border-radius:8px;padding:2px 6px;font:inherit;font-size:.72rem;text-align:left;white-space:nowrap;overflow:hidden;}',
+    '.tut-sbtn.on{background:rgba(201,147,73,.28);border-style:solid;border-color:var(--accent);color:#FFF9F1;}',
+    '.tut-sbtn .icon{width:14px;height:14px;flex:0 0 auto;opacity:.85;}',
+    '.tut-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:10px 14px 0;background:var(--bg);}',
+    '.tut-note{font-size:.76rem;color:var(--muted);margin:0 0 6px;min-height:1.1em;}',
+    '.tut-body{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;padding-bottom:10px;}',
+    '.tut-body .sub-nav{margin:0 0 8px;gap:5px;}',
+    '.tut-body .sub-nav button{font-size:.76rem;padding:3px 10px;}',
+    '.tut-body .card{padding:10px 12px;margin-bottom:8px;}',
+    '.tut-body .card h2{font-size:.92rem;}',
+    '.tut-body .card-title-sm{font-size:.86rem;margin:8px 0 2px;}',
+    '.tut-body .hint{font-size:.78rem;margin:0 0 6px;}',
+    '.tut-body .msg{font-size:.78rem;margin:4px 0 0;min-height:0;}',
+    '.tut-body .result{padding:5px 9px;margin:4px 0;font-size:.78rem;line-height:1.45;}',
+    '.tut-body .tbars{gap:5px;margin-top:6px;}',
+    '.tut-body .tbar{font-size:.8rem;}',
+    '.tut-body .stat-grid{gap:6px;}',
+    '.tut-body .stat{padding:6px 8px;}',
+    '.tut-body .stat-value{font-size:1.1rem;}',
+    '.tut-body .stat-label,.tut-body .stat-note{font-size:.72rem;}',
+    '.tut-body .total{font-size:.9rem;margin:4px 0 6px;}',
+    '.tut-body .progress{height:8px;}',
+    '.tut-body .cat-row{grid-template-columns:52px 1fr 120px;gap:8px;padding:3px 0;font-size:.78rem;}',
+    '.tut-body .cat-num{font-size:.78rem;}',
+    '.tut-body .term-grid{gap:6px;margin-top:6px;}',
+    '.tut-body .term-box{min-height:0;padding:5px 8px;font-size:.74rem;}',
+    '.tut-body .term-table{font-size:.78rem;gap:5px;}',
+    '.tut-body .term-table input.num{height:24px;}',
+    '.tut-body .term-box.over{border-color:var(--danger);}',
+    '.tut-body .tag{font-size:.7rem;padding:1px 7px;}',
+    '.tut-body .badge{font-size:.74rem;}',
+    '.tut-body table{font-size:.76rem;width:100%;border-collapse:collapse;}',
+    '.tut-body th,.tut-body td{padding:3px 6px;}',
+    '.tut-body input,.tut-body select{height:26px;padding:2px 6px;font-size:.78rem;line-height:1.2;}',
+    '.tut-body input.name{width:120px;}',
+    '.tut-body input.num{width:64px;}',
+    '.tut-body input.score-input{width:64px;}',
+    '.tut-body label{font-size:.76rem;}',
+    '.tut-body .btn{font-size:.76rem;height:26px;padding:0 10px;}',
+    '.tut-body .btn.small{height:24px;padding:0 9px;}',
+    '.tut-body .row{gap:8px;margin:0 0 4px;}',
+    '.tut-body .onboard-actions{display:none;}',
+    '.tut-srow{border:1px solid var(--border);border-radius:10px;padding:6px 10px;margin-bottom:6px;background:#FFFFFF;}',
+    '.tut-srow.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,147,73,.22);}',
+    '.tut-srow b{font-size:.86rem;}',
+    '.tut-srow .hint{margin:0;}',
+    '.tut-modal{position:absolute;inset:0;z-index:4;background:rgba(34,27,23,.45);display:flex;align-items:center;justify-content:center;padding:10px;}',
+    '.tut-modal[hidden]{display:none;}',
+    '.tut-modal .onboard-card{max-width:520px;width:100%;padding:12px 14px;font-size:.78rem;}',
+    '.tut-modal .onboard-card h2{font-size:.95rem;margin:0 0 6px;}',
+    '.tut-modal .onboard-card form.row>label{flex:1 1 150px;}',
+    '.tut-modal .onboard-card select,.tut-modal .onboard-card input{width:100%;height:26px;font-size:.78rem;line-height:1.2;}',
+    '.tut-modal .onboard-card input.num{width:100%;}',
     '.tut-cursor{position:absolute;left:0;top:0;width:24px;height:24px;pointer-events:none;z-index:5;will-change:transform;}',
     '.tut-cursor::after{content:"";position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;border:2px solid var(--accent);opacity:0;transform:scale(.4);}',
     '.tut-cursor.pressed::after{animation:tut-ripple .35s ease-out;}',
     '@keyframes tut-ripple{from{opacity:1;transform:scale(.4);}to{opacity:0;transform:scale(1.6);}}',
-    '.tut-controls{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;}',
+    '.tut-caption{position:absolute;left:0;right:0;bottom:0;height:76px;display:flex;align-items:center;padding:8px 18px;background:var(--primary);color:#FFF9F1;font-size:14.5px;line-height:1.55;overflow:hidden;}',
+    '.tut-controls{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;}',
     '.tut-progress{flex:1 1 200px;height:8px;background:var(--track);border-radius:999px;overflow:hidden;}',
     '.tut-progress > div{height:100%;width:0;background:var(--accent);}',
     '.tut-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;min-width:96px;text-align:right;}',
-    '.tut-btn{border:1px solid var(--border);background:var(--paper);color:var(--text);border-radius:var(--radius-ctl);height:36px;padding:0 14px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;white-space:nowrap;}',
+    '.tut-btn{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:var(--radius-ctl);height:36px;padding:0 14px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;white-space:nowrap;}',
     '.tut-btn:hover{border-color:var(--muted);}',
     '.tut-btn.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary);}',
-    '.tut-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap;}',
+    '.tut-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;}',
     '.tut-check{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted);cursor:pointer;white-space:nowrap;flex:0 0 auto;}',
     '.tut-overlay label.tut-check{flex-direction:row;}',
     '.tut-overlay .tut-check input{display:inline-block;width:16px;height:16px;margin:0;accent-color:var(--primary);}',
+    /* 真實側欄的「教學與示範」與範例按鈕（index.html 的 .tut-open） */
     '.tut-open{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;border:1px dashed rgba(237,230,220,.35);background:transparent;color:var(--nav-text);border-radius:0 var(--radius-ctl) var(--radius-ctl) 0;padding:9px 12px 9px 11px;font:inherit;font-size:.93rem;cursor:pointer;text-align:left;}',
     '.tut-open:hover{background:rgba(255,249,241,.07);}',
     '.tut-open .icon{width:18px;height:18px;flex:0 0 auto;opacity:.85;}',
-    '@media (max-height:700px) and (min-width:601px){.tut-win{bottom:64px;}.tut-caption{height:64px;font-size:13.5px;padding:6px 16px;}.tut-content{gap:6px;padding:8px 10px;}.tut-box{padding:6px 10px;}.tut-line{margin:2px 0;}.tut-table th,.tut-table td{padding:2px 6px;}.tut-title{font-size:1.05rem;margin:0 0 6px;}.tut-chips{margin-bottom:8px;}.tut-controls{margin-top:8px;}.tut-foot{margin-top:8px;padding-top:8px;}.tut-card{padding:14px 14px 10px;}.tut-course{padding:4px 8px;}.tut-scheme{min-height:0;}.tut-terms{gap:6px;}.tut-term{padding:4px 6px;}.tut-nav{gap:1px;padding:6px 6px;}.tut-nav-item{padding:2px 7px;line-height:1.4;}.tut-term.empty{display:none;}.tut-term-cred{font-size:14px;margin:0;}.tut-term-name{font-size:11.5px;}.tut-course-chip{font-size:10.5px;white-space:nowrap;}.tut-pill{padding:1px 6px;font-size:11px;}.tut-chips-course{gap:2px;}}',
     '@media (max-width:860px){.tut-open{width:auto;margin:0 0 0 6px;border-radius:999px;display:inline-flex;vertical-align:middle;}}',
-    '@media (max-width:600px){.tut-personas{grid-template-columns:1fr;}.tut-stage{height:500px;}.tut-win{bottom:96px;grid-template-columns:1fr;}.tut-nav{display:none;}.tut-input{min-width:44px;}.tut-content{gap:7px;padding:10px 12px;}.tut-box{padding:8px 10px;}.tut-hint{font-size:12px;}.tut-tag{margin-top:4px;}.tut-scheme{min-height:0;padding:6px 8px;}.tut-scheme-res{font-size:12px;}.tut-term{padding:5px 6px;}.tut-term.empty{display:none;}.tut-course-chip{font-size:10.5px;}.tut-caption{height:96px;font-size:13px;}.tut-nav{padding:6px 4px;}.tut-nav-item{font-size:10.5px;padding:4px 5px;}.tut-terms{grid-template-columns:repeat(2,minmax(0,1fr));}.tut-schemes{grid-template-columns:repeat(2,minmax(0,1fr));}.tut-bar-row{grid-template-columns:56px minmax(0,1fr) 96px;}.tut-caption{font-size:13px;}}'
+    '@media (max-width:600px){.tut-win{flex-direction:column;}.tut-side{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;}.tut-brand{display:none;}.tut-side .side-nav{flex-direction:row;flex-wrap:wrap;}.tut-side .side-nav button{padding:3px 7px;font-size:.74rem;}.tut-sbtn{width:auto;margin:0;padding:3px 7px;font-size:.7rem;}.tut-main{padding:6px 8px 0;}.tut-stage{height:540px;}.tut-caption{font-size:13px;height:90px;}.tut-win{bottom:90px;}.tut-body .term-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}'
   ].join('\n');
 
   // ---------- 小工具 ----------
@@ -185,15 +181,6 @@
   function typed(str, start, t, per) {
     return str.slice(0, clamp(Math.floor((t - start) / per), 0, str.length));
   }
-  /** 輸入框顯示：空白時顯示「未輸入」（斜體） */
-  function setIn(el, v) {
-    var s = v === '' || v === null || v === undefined ? '' : String(v);
-    el.textContent = s === '' ? '未輸入' : s;
-    el.classList.toggle('ph', s === '');
-  }
-  function pill(kind, text) {
-    return h('span', 'tut-pill ' + kind, text || LEVEL_TEXT[kind] || kind);
-  }
   function tbtn(text, cls) {
     var b = h('button', cls || 'tut-btn', text);
     b.type = 'button';
@@ -216,767 +203,1214 @@
     document.head.appendChild(s);
   }
 
-  // ---------- 示範畫面的共用元件 ----------
+  // ---------- 與真實頁面相同的元件（沿用 app.css 的 class） ----------
 
-  /** 畫面框：左側導覽（高亮目前功能）＋右側內容；內容由各場景自行填入 */
-  function buildFrame(stage) {
-    var win = h('div', 'tut-win');
-    var nav = h('div', 'tut-nav');
-    var items = NAV.map(function (name, i) {
-      return h('div', 'tut-nav-item' + (i === NAV.length - 1 ? ' special' : ''), name);
+  function icon(name) {
+    var w = h('span');
+    w.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+    return w.firstChild;
+  }
+  /** 結果列（.result）：狀態色、圖示與文字 */
+  function resultBox(cls, iconName, text) {
+    var d = h('div', 'result ' + cls);
+    d.setAttribute('role', 'status');
+    kids(d, [icon(iconName), h('span', null, text)]);
+    return d;
+  }
+  function cardEl(title, hint) {
+    var c = h('div', 'card');
+    c.appendChild(h('h2', null, title));
+    if (hint) c.appendChild(h('p', 'hint', hint));
+    return c;
+  }
+  function inputEl(o) {
+    var i = document.createElement('input');
+    i.type = o.type || 'number';
+    i.className = o.cls || 'num';
+    i.value = o.value === undefined || o.value === null ? '' : String(o.value);
+    if (o.ph) i.placeholder = o.ph;
+    if (o.label) i.setAttribute('aria-label', o.label);
+    i.readOnly = true;
+    i.tabIndex = -1;
+    return i;
+  }
+  function setIn(i, v) {
+    i.value = v === undefined || v === null ? '' : String(v);
+  }
+  function selectEl(options, value) {
+    var s = h('select');
+    options.forEach(function (o) {
+      var op = h('option', null, o.text);
+      op.value = o.value;
+      s.appendChild(op);
     });
-    items.forEach(function (it) { nav.appendChild(it); });
-    var content = h('div', 'tut-content');
-    kids(win, [nav, content]);
+    s.value = value;
+    s.tabIndex = -1;
+    return s;
+  }
+  function btnEl(text, cls) {
+    var b = h('button', cls || 'btn', text);
+    b.type = 'button';
+    b.tabIndex = -1;
+    return b;
+  }
+  function labelWith(text, control) {
+    var lb = h('label');
+    lb.appendChild(document.createTextNode(text));
+    lb.appendChild(control);
+    return lb;
+  }
+  function thead(cols) {
+    var t = h('thead');
+    var tr = h('tr');
+    cols.forEach(function (c) { tr.appendChild(h('th', c[1] ? 'num' : null, c[0])); });
+    t.appendChild(tr);
+    return t;
+  }
+  function td(node, num) {
+    var c = h('td', num ? 'num' : null);
+    if (typeof node === 'string') c.textContent = node;
+    else if (node) c.appendChild(node);
+    return c;
+  }
+  function tbarRow(label, percent, detail) {
+    var HC = root.HealthCore;
+    return kids(h('div', 'tbar'), [
+      h('span', 'tbar-label', label),
+      (function () { var b = h('span', 'tbar-bar', HC.barText(percent)); b.setAttribute('aria-hidden', 'true'); return b; })(),
+      h('span', 'tbar-text', percent + '%　' + detail)
+    ]);
+  }
+  /** 一列區塊（.tbar）的文字長條圖與條形 */
+  function progressBar(percent) {
+    var p = h('div', 'progress');
+    p.appendChild(h('span'));
+    p.firstChild.style.width = percent + '%';
+    return p;
+  }
+  function aPlusLine(t) {
+    var txt, cls;
+    if (t.status === 'achieved') { txt = 'A+（90 分）：目前已達標。'; cls = 'achieved'; }
+    else if (t.status === 'needed') { txt = 'A+（90 分）：剩餘項目平均需要 ' + t.neededAvg + ' 分。'; cls = 'needed'; }
+    else { txt = 'A+（90 分）：即使剩餘項目都 100 分也無法達到。'; cls = 'impossible'; }
+    return resultBox(cls, 'info', txt);
+  }
+
+  // ---------- 畫面框（側欄、子功能表、內容區、對話框） ----------
+
+  function buildShell(stage) {
+    var win = h('div', 'tut-win');
+    var side = h('div', 'tut-side');
+    var nav = h('nav', 'side-nav');
+    nav.setAttribute('aria-label', '功能選單');
+    var navBtns = NAV.map(function (name, i) {
+      var b = h('button');
+      b.type = 'button';
+      kids(b, [icon(NAV_ICON[i]), h('span', null, name)]);
+      nav.appendChild(b);
+      return b;
+    });
+    var sg = h('div', 'tut-sgroup');
+    var sampleBtns = SAMPLES.map(function (s) {
+      var b = tbtn('', 'tut-sbtn');
+      b.appendChild(h('span', null, s.label));
+      sg.appendChild(b);
+      return b;
+    });
+    var info = tbtn('', 'tut-open');
+    kids(info, [icon('info'), h('span', null, '教學與示範')]);
+    kids(side, [h('div', 'tut-brand', '大學生智慧管理助手'), nav, sg, info]);
+
+    var main = h('div', 'tut-main');
+    var note = h('p', 'tut-note');
+    var sub = h('nav', 'sub-nav');
+    sub.setAttribute('aria-label', '子功能選單');
+    sub.hidden = true;
+    var body = h('div', 'tut-body');
+    var modal = h('div', 'tut-modal');
+    modal.hidden = true;
+    kids(main, [note, sub, body]);
+    kids(win, [side, main, modal]);
     stage.insertBefore(win, stage.querySelector('.tut-cursor'));
+
     return {
-      content: content,
-      nav: items,
-      setActive: function (i) {
-        items.forEach(function (it, k) { it.classList.toggle('on', k === i); });
+      body: body,
+      modal: modal,
+      navBtns: navBtns,
+      sampleBtns: sampleBtns,
+      infoBtn: info,
+      setPage: function (i) {
+        navBtns.forEach(function (b, k) {
+          if (k === i) b.setAttribute('aria-current', 'page');
+          else b.removeAttribute('aria-current');
+        });
+      },
+      /** 子功能表（修課、成績）；list 為空時隱藏 */
+      setSub: function (list, active) {
+        sub.textContent = '';
+        if (!list || list.length === 0) { sub.hidden = true; return []; }
+        sub.hidden = false;
+        return list.map(function (t, k) {
+          var b = h('button', null, t);
+          b.type = 'button';
+          b.tabIndex = -1;
+          if (k === active) b.setAttribute('aria-current', 'page');
+          sub.appendChild(b);
+          return b;
+        });
+      },
+      setSample: function (p) {
+        note.textContent = p ? '對照範例：' + SAMPLE_NAME[p] + '（側欄按鈕可載入，會取代目前的資料）' : '';
       }
     };
   }
 
-  /** 成績表（期中、期末、出席＋及格線）；回傳可供更新的元素 */
-  function gradePanel(content) {
-    var box = h('div', 'tut-box');
-    var pass = h('span', 'tut-input', String(DC.PASS_LINE));
-    box.appendChild(kids(h('div', 'tut-line'), [h('span', 'tut-label', '及格線'), pass]));
-    var table = h('table', 'tut-table');
-    var thead = h('thead');
-    var hr = h('tr');
-    ['項目', '權重 %', '分數（可留空）'].forEach(function (x) { hr.appendChild(h('th', null, x)); });
-    thead.appendChild(hr);
-    table.appendChild(thead);
-    var tbody = h('tbody');
-    var W = [];
-    var S = [];
-    DC.ITEM_NAMES.forEach(function (name) {
-      var tr = h('tr');
-      var wi = h('span', 'tut-input');
-      var si = h('span', 'tut-input');
-      kids(tr, [h('td', null, name), kids(h('td'), [wi]), kids(h('td'), [si])]);
-      tbody.appendChild(tr);
-      W.push(wi);
-      S.push(si);
+  /** 依時間將內容區平滑捲動到 y（a 到 b 毫秒之間） */
+  function scrollBody(body, y, t, a, b) {
+    var max = Math.max(0, body.scrollHeight - body.clientHeight);
+    var p = clamp((t - a) / (b - a), 0, 1);
+    var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    body.scrollTop = clamp(y, 0, max) * e;
+  }
+
+  // ---------- 範例資料：與真實網站使用同一組核心函式 ----------
+
+  var NOW = null;
+  var SCALE = null;
+
+  function exOf(p) { return root.SampleCore.buildExample(p, NOW); }
+  function scaleOf(ex) { return ex.settings.gpaScale || root.GpaCore.DEFAULT_SCALE; }
+  function cloneItems(list) { return list.map(function (x) { return Object.assign({}, x); }); }
+  function viewOf(ex, c) { return root.LookupCore.resolveCourse(c, ex.settings); }
+  function limitsOf(ex) { return Object.assign({}, ex.settings.semesterLimits || {}); }
+  function ctxOf(ex) { return { settings: ex.settings, grade: ex.settings.profileGrade }; }
+  function thresholdsOf(ex) {
+    return { watch: Number(ex.settings.riskWatch), danger: Number(ex.settings.riskDanger) };
+  }
+  function sumCredits(ex, list) {
+    return list.reduce(function (n, c) { return n + (Number(viewOf(ex, c).credits) || 0); }, 0);
+  }
+  function courseSummary(ex, c, scale) {
+    return root.CourseGradeCore.summarize({ name: c.name, credits: viewOf(ex, c).credits, grades: c.grades }, scale);
+  }
+  function analyzeOf(ex, courses) {
+    var GE = root.GeneralEdCore;
+    return root.AnalysisCore.analyze(courses, {
+      settings: ex.settings,
+      grade: ex.settings.profileGrade,
+      limit: limitsOf(ex),
+      gradCredits: ex.settings.gradCredits || null,
+      domains: Object.keys(GE.LABELS).sort().map(function (code) { return { code: code, label: GE.LABELS[code] }; })
     });
-    table.appendChild(tbody);
-    box.appendChild(table);
-    var msg = h('div', 'tut-msg');
-    var result = h('div', 'tut-result');
-    kids(box, [msg, result]);
-    content.appendChild(box);
-    return { pass: pass, W: W, S: S, msg: msg, result: result, key: '' };
+  }
+  function generalOf(ex, courses) {
+    return root.GeneralEdCore.summarize(courses.map(function (c) {
+      return { name: c.name, credits: viewOf(ex, c).credits, domainCodes: c.domainCodes || [] };
+    }));
   }
 
-  /** 依目前的權重與分數更新成績表；計算與文字都來自 core/risk.js（經 core/demo.js） */
-  function gradeUpdate(p, ws, ss) {
-    ws.forEach(function (w, i) { setIn(p.W[i], w); });
-    ss.forEach(function (s, i) { setIn(p.S[i], s); });
-
-    var r = DC.gradeStep(ws.map(Number), ss, DC.PASS_LINE);
-    var anyScore = ss.some(function (s) { return s !== ''; });
-    var key = r.error ? 'E:' + r.error : [r.level, r.status, r.neededAvg, anyScore].join('|');
-    if (key === p.key) return;
-    p.key = key;
-
-    p.result.textContent = '';
-    if (r.error) {
-      p.msg.className = 'tut-msg err';
-      p.msg.textContent = r.error;
-      return;
+  /** 風險（成績頁「及格風險」）的結果列，與 frontend/js/ui/risk.js 相同 */
+  function renderRisk(box, ex, items, pass) {
+    var RK = root.RiskCore;
+    var r = RK.assessRisk(items, pass, thresholdsOf(ex));
+    box.textContent = '';
+    box.appendChild(resultBox(r.level, RISK_ICON[r.level] || 'info', r.message));
+    var adv = RK.withdrawalAdvice(r.level);
+    if (adv) box.appendChild(resultBox('failed', 'alert', adv));
+    if (r.level !== 'invalid' && r.level !== 'no_data') {
+      var t = RK.targetRequirement(items, 90);
+      if (t && !t.error) box.appendChild(aPlusLine(t));
     }
-    p.msg.className = 'tut-msg';
-    p.msg.textContent = '';
-    kids(p.result, [pill(r.level), document.createTextNode(' ' + r.message)]);
   }
 
-  // ---------- 游標 ----------
-
-  /**
-   * 游標依 track 移動：track 的每一項 {at, el, click} 代表「在 at 毫秒抵達 el」；
-   * 抵達前 MOVE_MS 開始移動，click 為 true 時短暫顯示點擊效果。
-   */
-  function cursorUpdate(stage, cursor, track, start, t) {
-    var sRect = stage.getBoundingClientRect();
-    function posOf(el) {
-      var r = el.getBoundingClientRect();
-      return { x: r.left - sRect.left + Math.min(r.width * 0.25, 48), y: r.top - sRect.top + r.height / 2 };
-    }
-    var from = start || { x: sRect.width * 0.6, y: sRect.height * 0.55 };
-    var k = 0;
-    while (k < track.length && track[k].at <= t) k++;
-    var prev = k > 0 ? track[k - 1] : null;
-    if (prev) from = posOf(prev.el);
-    var pos = from;
-    if (k < track.length) {
-      var next = track[k];
-      var begin = next.at - MOVE_MS;
-      if (t > begin) {
-        var p = clamp((t - begin) / MOVE_MS, 0, 1);
-        var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-        var to = posOf(next.el);
-        pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
-      }
-    }
-    cursor.style.transform = 'translate(' + pos.x.toFixed(1) + 'px,' + pos.y.toFixed(1) + 'px)';
-    cursor.classList.toggle('pressed', !!(prev && prev.click && t - prev.at < PRESS_MS));
+  /** 成績項目表：及格線、表格與按鈕（與成績頁相同） */
+  function gradeTable(items, pass) {
+    var wrap = h('div');
+    wrap.appendChild(h('p', 'hint', '權重加總不可超過 100%。'));
+    var pin = inputEl({ cls: 'num', value: pass, label: '及格線' });
+    wrap.appendChild(kids(h('form', 'row'), [labelWith('及格線', pin)]));
+    var tw = h('div');
+    tw.style.marginTop = '6px';
+    var table = h('table');
+    table.appendChild(thead([['項目'], ['權重 %', true], ['分數（可留空）', true], ['']]));
+    var tb = h('tbody');
+    var rows = items.map(function (it) {
+      var n = inputEl({ type: 'text', cls: 'name', value: it.name, label: '項目名稱' });
+      var w = inputEl({ cls: 'num', value: it.weight, label: '權重' });
+      var s = inputEl({ cls: 'score-input', value: it.score, ph: '未輸入', label: '分數' });
+      var del = btnEl('刪除', 'btn danger small');
+      var tr = h('tr');
+      kids(tr, [td(n), td(w, true), td(s, true), td(del)]);
+      tb.appendChild(tr);
+      return { w: w, s: s, n: n, row: tr };
+    });
+    table.appendChild(tb);
+    tw.appendChild(table);
+    wrap.appendChild(tw);
+    var bt = h('div');
+    bt.style.cssText = 'margin-top:6px;display:flex;gap:8px;flex-wrap:wrap';
+    kids(bt, [btnEl('＋ 新增項目', 'btn ghost small'), btnEl('計算所需分數', 'btn small')]);
+    wrap.appendChild(bt);
+    return { wrap: wrap, rows: rows, pass: pin };
   }
 
-  // ---------- 影片內容（場景） ----------
-
-  /** 下拉框的文字；placeholder 為 true 時以斜體顯示 */
-  function setSel(el, text, placeholder) {
-    el.textContent = text;
-    el.classList.toggle('ph', !!placeholder);
-  }
-
-  /** 各科成績示範（v1.26）：三門示範課程，數字由 core/courseGrades.js、gpa.js、strategy.js 計算 */
-  var GRADE_DEMO_COURSES = [
-    { name: '微積分', credits: 3, category: '必修', scores: ['80', '70', '100'] },
-    { name: '通識英文', credits: 2, category: '通識', scores: ['50', '65', '100'] },
-    { name: '體育', credits: 1, category: '選修', scores: ['80', '80', '80'] }
-  ];
-  var PRIORITY_TEXT = { high: '高', mid: '中', low: '低' };
-
-  function gradeDemo() {
-    var courses = GRADE_DEMO_COURSES.map(function (c) {
+  /** 目標方案比較（與 frontend/js/ui/target.js 相同的文字） */
+  function schemeResults(ex) {
+    var t = ex.target;
+    var schemes = t.schemeNames.map(function (name, j) {
       return {
-        name: c.name, credits: c.credits, category: c.category,
-        grades: {
-          passLine: 60,
-          items: [
-            { name: '期中考', weight: 30, score: c.scores[0] },
-            { name: '期末考', weight: 60, score: c.scores[1] },
-            { name: '出席', weight: 10, score: c.scores[2] }
-          ]
-        }
+        name: name,
+        items: t.items.map(function (it) { return { name: it.name, weight: it.weight, score: it.scores[j] }; })
       };
     });
-    var sums = courses.map(function (c) { return root.CourseGradeCore.summarize(c); });
-    var gpa = root.GpaCore.gpaOf(sums.map(function (s) { return { score: s.final, credits: s.credits }; }));
-    var sim = root.StrategyCore.dropSimulation(courses);
-    return { courses: courses, sums: sums, gpa: gpa, sim: sim };
+    return root.TargetCore.compareSchemes(schemes, t.target);
+  }
+  function renderSchemeResults(box, compared) {
+    var TC = root.TargetCore;
+    var easiest = TC.easiestSchemes(compared.results);
+    box.textContent = '';
+    compared.results.forEach(function (r) {
+      var text, cls, ic, badge = null;
+      if (r.error) { text = r.name + '：設定有誤，' + r.error; cls = 'impossible'; ic = 'x'; }
+      else if (r.status === 'achieved') { text = r.name + '：目前已取得 ' + r.earned + ' 分，已達目標。'; cls = 'achieved'; ic = 'check'; }
+      else if (r.status === 'needed') {
+        text = r.name + '：剩餘項目平均需要 ' + r.neededAvg + ' 分（已取得 ' + r.earned + ' 分，剩餘權重 ' + r.remainingWeight + '%）';
+        if (easiest.indexOf(r.name) !== -1) badge = kids(h('span', 'badge'), [icon('star'), h('span', null, '最省力')]);
+        cls = 'needed'; ic = 'alert';
+      } else { text = r.name + '：即使剩餘項目都拿 100 分，仍無法達到目標（目前 ' + r.earned + ' 分）。'; cls = 'impossible'; ic = 'x'; }
+      var content = h('span', null, text);
+      if (badge) content.appendChild(badge);
+      box.appendChild(kids(h('div', 'result ' + cls), [icon(ic), content]));
+    });
   }
 
-  function buildScenes() {
-    DC = root.DemoCore;
-    CC = root.CreditCore;
-    var EX = DC.EXAMPLE_COURSES;
-    var F = DC.figures();
-    var NEED_A1 = F.A.finalNeeded;
-    var NEED_A2 = F.A.watchNeeded;
-    var NEED_A3 = F.A.dangerNeeded;
-    var easiest = F.B.easiest[0];
-    var easiestAvg = F.B.results.filter(function (r) { return r.name === easiest; })[0].neededAvg;
-    var sumC = F.credits;
-    var catSum = CC.summarizeCredits(DC.CATEGORY_COURSES);
-    function catOf(summary, name) {
-      return summary.byCategory.filter(function (r) { return r.category === name; })[0];
+  /** 課程的成績結果（與 frontend/js/ui/gradebook.js 的 renderCourseResult 相同） */
+  function courseResultNodes(ex, c, scale) {
+    var out = [];
+    var g = c.grades;
+    var err = root.GradeCore.validateGrades(g.items, g.passLine);
+    if (err) return [resultBox('invalid', 'x', err)];
+    var s = courseSummary(ex, c, scale);
+    if (!s.hasScores) return [resultBox('no_data', 'info', '尚未輸入任何分數。')];
+    var pass = Number(g.passLine);
+    var text, cls, ic;
+    if (s.status === 'achieved') { text = '目前加權已達 ' + s.earned + ' 分，已達及格線 ' + pass + ' 分。'; cls = 'achieved'; ic = 'check'; }
+    else if (s.status === 'needed') { text = '目前已取得 ' + s.earned + ' 分（剩餘權重 ' + s.remainingWeight + '%）。剩餘項目平均需要 ' + s.neededAvg + ' 分以上才能及格（及格線 ' + pass + '）。'; cls = 'needed'; ic = 'alert'; }
+    else { text = '即使剩餘項目都拿 100 分，仍無法達到及格線 ' + pass + ' 分（目前 ' + s.earned + ' 分）。'; cls = 'impossible'; ic = 'x'; }
+    out.push(resultBox(cls, ic, text));
+    if (s.final != null) {
+      out.push(resultBox('achieved', 'check', '最終成績 ' + s.final + ' 分，等第 ' + (s.letter || '—') + '，積點 ' + (s.gp == null ? '—' : s.gp) + '。'));
     }
-    var mustC = catOf(sumC, '必修');
-    var genC = catOf(sumC, '通識');
-    var catMust = catOf(catSum, '必修');
-    var catGen = catOf(catSum, '通識');
-    var catElective = catOf(catSum, '選修');
+    var t = root.RiskCore.targetRequirement(g.items, 90);
+    if (t && !t.error) out.push(aPlusLine(t));
+    if (s.status === 'impossible') out.push(resultBox('failed', 'alert', root.RiskCore.WITHDRAW_ADVICE));
+    return out;
+  }
+
+  // ---------- 場景：修課與學期規劃（與 frontend/js/ui/courses.js、planner.js 相同） ----------
+
+  function courseRow(ex, c) {
+    var GE = root.GeneralEdCore;
+    var view = viewOf(ex, c);
+    var domainText = (c.domainCodes && c.domainCodes.length) ? '（' + GE.labelOf(c.domainCodes[0]) + '）' : '';
+    var del = btnEl('刪除', 'btn danger small');
+    return kids(h('tr'), [td(c.name), td(view.category + domainText), td(String(view.credits), true), td(del, true)]);
+  }
+
+  function courseTable(ex, list) {
+    var t = h('table');
+    t.appendChild(thead([['課程'], ['類別'], ['學分', true], ['', true]]));
+    var tb = h('tbody');
+    list.forEach(function (c) { tb.appendChild(courseRow(ex, c)); });
+    t.appendChild(tb);
+    return t;
+  }
+
+  /** 學期規劃的學期卡片與提醒（與 planner.js 的 render 相同） */
+  function planPanel(ex, courses, limit) {
+    var PC = root.PlannerCore;
+    var ctx = ctxOf(ex);
+    var card = cardEl('學期修課規劃', '每學期的學分與提醒');
+    var wbox = h('div');
+    wbox.style.marginTop = '4px';
+    var warn = PC.warnings(courses, limit, ctx);
+    if (warn.length === 0) wbox.appendChild(resultBox('safe', 'check', '目前沒有需要注意的事項。'));
+    else warn.forEach(function (m) { wbox.appendChild(h('div', 'result watch', m)); });
+    card.appendChild(wbox);
+    var grid = h('div', 'term-grid');
+    PC.termSummary(courses, limit, ctx).forEach(function (t) {
+      var sub = t.limit === null ? '' : ' ／ 上限 ' + t.limit;
+      var minTxt = t.courses.length && t.minCredits !== null ? ' ／ 下限 ' + t.minCredits : '';
+      var box = h('div', 'term-box' + (t.status === 'over' ? ' over' : ''));
+      kids(box, [
+        h('div', 'term-title', t.label),
+        h('div', 'term-sub', t.credits + ' 學分' + sub + minTxt + (t.status === 'over' ? '（超過）' : ''))
+      ]);
+      if (t.courses.length === 0) box.appendChild(h('div', 'term-sub', '尚未排課'));
+      t.courses.forEach(function (c) {
+        box.appendChild(h('div', 'term-course', '・' + c.name + '（' + viewOf(ex, c).credits + '）'));
+      });
+      grid.appendChild(box);
+    });
+    card.appendChild(grid);
+    return card;
+  }
+
+  /** 設定頁的「每學期學分上下限」表（與 planner.js 的 renderTermTable 相同） */
+  function termTableCard(ex, courses) {
+    var PC = root.PlannerCore;
+    var SC = root.StudentCore;
+    var card = cardEl('學分設定', '留空表示不設定。');
+    card.appendChild(h('h3', 'card-title-sm', '每學期學分上下限（依年級）'));
+    var box = h('div', 'term-table');
+    box.style.gridTemplateColumns = '5.5em repeat(4, minmax(0, 1fr))';
+    ['年級', '上學期下限', '上學期上限', '下學期下限', '下學期上限'].forEach(function (t) {
+      box.appendChild(h('div', 'term-th', t));
+    });
+    var years = {};
+    PC.termsFor(courses, { grade: ex.settings.profileGrade }).forEach(function (t) { years[t.key.split('-')[0]] = true; });
+    var upIn = null;
+    Object.keys(years).sort().forEach(function (y) {
+      box.appendChild(h('div', 'term-year', SC.gradeLabel(y)));
+      ['1', '2'].forEach(function (sem) {
+        var key = y + '-' + sem;
+        var mins = (ex.settings.semesterMins || {})[key];
+        var lims = (ex.settings.semesterLimits || {})[key];
+        box.appendChild(inputEl({ cls: 'num', value: mins, ph: '未設定', label: key + ' 下限' }));
+        var li = inputEl({ cls: 'num', value: lims, ph: '未設定', label: key + ' 上限' });
+        box.appendChild(li);
+        if (key === '2-1') upIn = li;
+      });
+    });
+    card.appendChild(box);
+    return { card: card, upIn: upIn };
+  }
+
+  /** 新增課程的對話框（與 index.html 的 #add-modal 相同欄位） */
+  function addModal(frame, ex) {
+    var GE = root.GeneralEdCore;
+    var SC = root.StudentCore;
+    var m = frame.modal;
+    m.textContent = '';
+    var grade = selectEl(SC.gradeOptions().map(function (o) { return { value: o.value, text: o.label }; }), '2');
+    var sem = selectEl([{ value: '1', text: '上學期' }, { value: '2', text: '下學期' }], '1');
+    var cats = (root.CreditCore.DEFAULT_CATEGORIES || ['必修', '選修', '通識']).map(function (c) { return { value: c, text: c }; });
+    var cat = selectEl(cats, '必修');
+    var areaOpts = [{ value: '', text: '不指定' }];
+    var areaCodes = {};
+    GE.GROUPS.forEach(function (g) {
+      g.subgroups.forEach(function (sg) {
+        areaCodes[sg.name] = sg.codes;
+        areaOpts.push({ value: sg.name, text: sg.name });
+      });
+    });
+    var area = selectEl(areaOpts, '');
+    var areaLabel = labelWith('領域', area);
+    areaLabel.style.display = 'none';
+    var domain = selectEl([{ value: '', text: '不指定' }], '');
+    var domainLabel = labelWith('學門', domain);
+    domainLabel.style.display = 'none';
+    var name = inputEl({ type: 'text', cls: 'name', value: '', ph: '例如：微積分', label: '課程名稱' });
+    var credits = inputEl({ cls: 'num', value: 3, label: '學分' });
+    var add = btnEl('新增', 'btn');
+    var form = h('form', 'row');
+    kids(form, [
+      labelWith('學年', grade), labelWith('學期', sem), labelWith('類別', cat),
+      areaLabel, domainLabel, labelWith('課程名稱', name), labelWith('學分', credits), add
+    ]);
+    var card = h('div', 'onboard-card');
+    var actions = h('div', 'onboard-actions');
+    var close = btnEl('關閉', 'btn ghost');
+    actions.appendChild(close);
+    kids(card, [h('h2', null, '新增課程'), form, h('p', 'msg', ''), actions]);
+    m.appendChild(card);
+    return {
+      cat: cat, area: area, areaLabel: areaLabel, domain: domain, domainLabel: domainLabel,
+      setArea: function (name) {
+        setIn(area, name);
+        domain.textContent = '';
+        domain.appendChild(h('option', null, '不指定'));
+        domain.firstChild.value = '';
+        (areaCodes[name] || []).forEach(function (code) {
+          var op = h('option', null, code + ' ' + GE.LABELS[code]);
+          op.value = code;
+          domain.appendChild(op);
+        });
+        domainLabel.style.display = name ? '' : 'none';
+      },
+      showGeneral: function (on) { areaLabel.style.display = on ? '' : 'none'; if (!on) { domainLabel.style.display = 'none'; } },
+      name: name, credits: credits, add: add
+    };
+  }
+
+  // ---------- 場景：成績、GPA 與棄保（與 frontend/js/ui/gradebook.js 相同） ----------
+
+  function gbSummaryRow(ex, c, scale) {
+    var s = courseSummary(ex, c, scale);
+    var status;
+    if (s.error) status = '設定有誤';
+    else if (!s.hasScores) status = '尚未輸入';
+    else if (s.status === 'achieved') status = '已達及格';
+    else if (s.status === 'needed') status = '需要 ' + s.neededAvg + ' 分';
+    else status = '無法及格';
+    return kids(h('tr'), [
+      td(c.name),
+      td(String(s.credits), true),
+      td(s.currentAvg == null ? '—' : String(s.currentAvg), true),
+      td(status),
+      td(s.letter || '—'),
+      td(s.gp == null ? '—' : String(s.gp), true)
+    ]);
+  }
+
+  /** GPA 與各學期 GPA、棄保模擬，三段都與真實網站相同 */
+  function gpaSections(ex) {
+    var GPA = root.GpaCore;
+    var PC = root.PlannerCore;
+    var HC = root.HealthCore;
+    var ST = root.StrategyCore;
+    var scale = scaleOf(ex);
+    var courses = ex.courses;
+    var sums = courses.map(function (c) { return { s: courseSummary(ex, c, scale), c: c }; });
+    var items = sums.filter(function (x) { return x.s.final != null; }).map(function (x) { return { score: x.s.final, credits: x.s.credits }; });
+    var pending = sums.length - items.length;
+    var out = h('div');
+
+    var g = GPA.gpaOf(items, scale);
+    var gcard = cardEl('GPA 與門檻', 'GPA 只計入權重全部輸入完成的課程。門檻與等第對照表請在「設定」頁調整。');
+    if (g.gpa == null) {
+      gcard.appendChild(resultBox('no_data', 'info', '尚無已完成的最終成績，無法計算 GPA。'));
+    } else {
+      var th = ex.settings.gpaThreshold === '' || ex.settings.gpaThreshold == null ? GPA.DEFAULT_THRESHOLD : Number(ex.settings.gpaThreshold);
+      var m = GPA.meetsThreshold(g.gpa, th);
+      var msg = 'GPA ' + g.gpa + '（已計入 ' + g.count + ' 科，學分 ' + g.credits + '）。';
+      msg += m.ok ? ' 已達到門檻 ' + th + '（示範）。' : ' 未達門檻 ' + th + '（示範），差 ' + Math.abs(m.diff) + '。';
+      gcard.appendChild(resultBox(m.ok ? 'safe' : 'watch', m.ok ? 'check' : 'alert', msg));
+    }
+    if (pending > 0) gcard.appendChild(h('p', 'hint', pending + ' 科尚未完成所有成績項目，未計入 GPA。'));
+    gcard.appendChild(h('h3', 'card-title-sm', '各學期 GPA'));
+    gcard.appendChild(h('p', 'hint', '依學期分別計算，不受上方學期篩選影響。條形以 4.3 制為滿分換算，僅供比較。'));
+    var labels = {};
+    PC.TERMS.forEach(function (t) { labels[t.key] = t.label; });
+    var trend = GPA.trendByTerm(courses.map(function (c) {
+      var s = courseSummary(ex, c, scale);
+      return { term: c.term || '', score: s.final, credits: s.credits };
+    }), scale);
+    var maxGp = Math.max.apply(null, scale.map(function (r) { return Number(r.gp) || 0; })) || 1;
+    trend.forEach(function (r) {
+      var name = r.term ? (labels[r.term] || r.term) : '未排入學期';
+      var text, bar = '';
+      if (r.gpa == null) text = '尚無最終成績（' + r.pending + ' 科待完成）';
+      else {
+        text = 'GPA ' + r.gpa + '（' + r.count + ' 科，' + r.credits + ' 學分）';
+        if (r.pending) text += '，另 ' + r.pending + ' 科未計入';
+        bar = HC.barText(Math.round(r.gpa / maxGp * 100));
+      }
+      var row = kids(h('div', 'tbar'), [h('span', 'tbar-label', name), h('span', 'tbar-bar', bar), h('span', 'tbar-text', text)]);
+      gcard.appendChild(row);
+    });
+    out.appendChild(gcard);
+
+    var sim = ST.dropSimulation(courses.map(function (c) {
+      var v = viewOf(ex, c);
+      return { name: c.name, credits: v.credits, category: v.category, grades: c.grades };
+    }), scale);
+    var scard = cardEl('策略性棄保模擬', '假設某科當掉（不計學分、積點以 0 計入），試算對 GPA 的影響，並依保住順序排列。以已輸入成績的平均估算，不是最終成績。擋修關係目前沒有資料，無法判斷；二一、退學規定請以學校公告為準。');
+    var head = '目前 GPA 估算 ' + (sim.baseGpa == null ? '—' : sim.baseGpa) + '（以已輸入項目的平均估算）';
+    if (sim.unscoredCount > 0) head += '；另有 ' + sim.unscoredCount + ' 科尚未輸入成績，未納入模擬。';
+    scard.appendChild(h('p', 'msg', head));
+    var st = h('table');
+    st.appendChild(thead([['順序', true], ['課程'], ['學分', true], ['目前估算', true], ['優先度'], ['當掉後 GPA', true], ['GPA 下降', true]]));
+    var stb = h('tbody');
+    sim.rows.forEach(function (row, i) {
+      stb.appendChild(kids(h('tr'), [
+        td(String(i + 1), true), td(row.name), td(String(row.credits), true), td(String(row.score), true),
+        td(PRIORITY_TEXT[row.priority]), td(row.gpaIfDropped == null ? '—' : String(row.gpaIfDropped), true),
+        td(row.deltaGpa == null ? '—' : String(row.deltaGpa), true)
+      ]));
+    });
+    st.appendChild(stb);
+    scard.appendChild(st);
+    out.appendChild(scard);
+    return out;
+  }
+
+  // ---------- 場景清單 ----------
+
+  function buildScenes() {
+    NOW = new Date();
+
+    // 快要被當（範例 A）：風險與各項目需要的分數
+    var exA = exOf('A');
+    var mainItemsA = cloneItems(exA.grades.items);
+    var needA = root.RiskCore.assessRisk(mainItemsA, exA.grades.passLine, thresholdsOf(exA)).neededAvg;
+    var perItemA = root.GradeCore.perItemRequired(mainItemsA, exA.grades.passLine, '60');
+    var perItemNeed = perItemA.items && perItemA.items[0] ? perItemA.items[0].neededScore : '';
+
+    // 修課與學期規劃（範例 A）
+    var coursesA2 = exA.courses.filter(function (c) { return c.term === '2-1'; });
+    var sum21 = sumCredits(exA, coursesA2);
+    var newCredits = 2;
+    var sumAfter = sum21 + newCredits;
+
+    // 要拿書卷獎（範例 B）
+    var exB = exOf('B');
+    var compared = schemeResults(exB);
+    var easiestAvg = '';
+    if (compared.results && compared.results[0] && compared.results[0].neededAvg != null) easiestAvg = compared.results[0].neededAvg;
+
+    // 成績中位數（範例 C）：總覽
+    var exC = exOf('C');
+    var rC = analyzeOf(exC, exC.courses);
 
     return [
       // ===== 前導教學 =====
       {
-        ch: 0, title: '歡迎使用', duration: 12000,
+        ch: 0, title: '歡迎使用', duration: 12500, sample: null,
         subs: [
           { at: 0, text: '歡迎使用「大學生智慧管理助手」' },
-          { at: 4500, text: '三種角色，對應三段示範' },
-          { at: 9500, text: '中間穿插基本教學' }
+          { at: 3500, text: '側欄下方的四個按鈕，各是一位大學生的範例資料' },
+          { at: 8800, text: '載入後會取代目前的資料，之後每一頁的數字都與影片相同' }
         ],
         mount: function (frame) {
-          frame.setActive(-1);
-          var wrap = h('div', 'tut-personas');
-          frame.content.appendChild(wrap);
-          var cards = PERSONAS.map(function (p, i) {
-            var card = h('div', 'tut-box');
-            kids(card, [
-              kids(h('div', 'tut-phead'), [h('span', 'tut-badge', p.k), h('span', 'tut-ptitle', p.title)]),
-              h('div', 'tut-hint', p.desc),
-              h('div', 'tut-tag', '示範影片 ' + (i + 1))
-            ]);
-            wrap.appendChild(card);
-            return card;
+          frame.setPage(-1);
+          frame.setSub([]);
+          frame.setSample(null);
+          var card = cardEl('範例資料', '側欄下方有四位大學生的範例，點一下即可載入。');
+          SAMPLES.forEach(function (s) {
+            var row = h('div', 'tut-srow');
+            kids(row, [h('b', null, s.label), h('p', 'hint', s.title)]);
+            card.appendChild(row);
           });
-          var track = cards.map(function (c, i) { return { at: 1500 + i * 3000, el: c, click: true }; });
+          frame.body.appendChild(card);
+          var track = frame.sampleBtns.map(function (b, k) { return { at: 1300 + k * 2200, el: b, click: true }; });
           return {
             track: track,
             update: function (t) {
-              cards.forEach(function (c, i) { c.classList.toggle('hl', t >= track[i].at); });
+              frame.sampleBtns.forEach(function (b, k) { b.classList.toggle('on', t >= track[k].at); });
+              var rows = card.querySelectorAll('.tut-srow');
+              rows.forEach(function (r, k) { r.classList.toggle('on', t >= track[k].at); });
             }
           };
         }
       },
       {
-        ch: 0, title: '功能總覽與資料位置', duration: 16000,
-        subs: [
-          { at: 0, text: '左側是各個功能頁，點選即可切換' },
-          { at: 8000, text: '資料只存在這台瀏覽器' },
-          { at: 13000, text: '不需要登入學校系統' }
-        ],
+        ch: 0, title: '功能總覽', duration: 16500, sample: null,
+        subs: [{ at: 0, text: '左側是七個功能頁，依序點選看看' }].concat(NAV_DESC.map(function (d, i) {
+          return { at: 1700 + i * 2100, text: d };
+        })),
         mount: function (frame) {
-          frame.setActive(-1);
-          var title = h('div', 'tut-ptitle', '請點選左側的功能頁');
-          var desc = h('div', 'tut-hint', '每一頁都只計算這台瀏覽器裡的資料。');
-          var local = pill('safe', '資料只存在本機');
-          var noLogin = pill('safe', '不需要登入學校系統');
-          local.hidden = true;
-          noLogin.hidden = true;
-          frame.content.appendChild(kids(h('div', 'tut-box'), [title, desc, kids(h('div', 'tut-line'), [local, noLogin])]));
-          var track = [
-            { at: 2000, el: frame.nav[0], click: true, tab: 0 },
-            { at: 5000, el: frame.nav[1], click: true, tab: 1 },
-            { at: 8000, el: frame.nav[2], click: true, tab: 2 },
-            { at: 11000, el: frame.nav[3], click: true, tab: 3 },
-            { at: 14000, el: frame.nav[4], click: true, tab: 4 }
-          ];
+          frame.setSample(null);
+          var pages = NAV_TITLE.map(function (title) {
+            var c = cardEl(title);
+            c.style.display = 'none';
+            frame.body.appendChild(c);
+            return c;
+          });
+          var track = NAV.map(function (_, i) { return { at: 1500 + i * 2100, el: frame.navBtns[i], click: true, tab: i }; });
+          var shown = -2;
+          var subBtns = [];
           return {
             track: track,
             update: function (t) {
-              var active = -1;
-              track.forEach(function (k) { if (k.at <= t) active = k.tab; });
-              frame.setActive(active);
-              title.textContent = active >= 0 ? NAV[active] : '請點選左側的功能頁';
-              desc.textContent = active >= 0 ? NAV_DESC[active] : '每一頁都只計算這台瀏覽器裡的資料。';
-              local.hidden = t < 8000;
-              noLogin.hidden = t < 13000;
+              var idx = -1;
+              track.forEach(function (k) { if (k.at <= t) idx = k.tab; });
+              if (idx === shown) return;
+              shown = idx;
+              frame.setPage(idx);
+              pages.forEach(function (c, k) { c.style.display = k === idx ? '' : 'none'; });
+              if (idx === 1) subBtns = frame.setSub(COURSE_SUB, 0);
+              else if (idx === 2) subBtns = frame.setSub(GRADE_SUB, 0);
+              else { frame.setSub([]); subBtns = []; }
             }
           };
         }
       },
 
-      // ===== 角色 A 示範 =====
+      // ===== 快要被當（範例 A）=====
       {
-        ch: 1, title: '快要被當：輸入成績，算出期末要多少分', duration: 16000,
+        ch: 1, title: '快要被當：先看「及格風險」', duration: 17000, sample: 'A',
         subs: [
-          { at: 0, text: '快要被當？先看剩下要考幾分' },
-          { at: 3000, text: '輸入期中考：60 分' },
-          { at: 7000, text: '再輸入出席：100 分' },
-          { at: 11000, text: '期末考要 ' + NEED_A1 + ' 分，才能及格' }
+          { at: 0, text: '成績頁的「及格風險」：輸入分數，風險等級即時更新' },
+          { at: 3000, text: '期中考輸入 20 分' },
+          { at: 7300, text: '再輸入出席 100 分' },
+          { at: 11800, text: '剩餘項目平均要 ' + needA + ' 分才能及格，超過 70 分會顯示「注意」' }
         ],
         mount: function (frame) {
-          frame.setActive(2);
-          var p = gradePanel(frame.content);
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 0);
+          frame.setSample('A');
+          var ex = exOf('A');
+          var items = cloneItems(ex.grades.items);
+          items[0].score = ''; items[1].score = ''; items[2].score = '';
+          var card = cardEl('及格線與成績項目');
+          var riskBox = h('div');
+          card.appendChild(riskBox);
+          var g = gradeTable(items, ex.grades.passLine);
+          card.appendChild(g.wrap);
+          frame.body.appendChild(card);
+          var last = '';
           return {
             track: [
-              { at: 2200, el: p.S[0], click: true },
-              { at: 6200, el: p.S[2], click: true },
-              { at: 10000, el: p.result, click: true },
-              { at: 13500, el: p.msg, click: true }
+              { at: 2000, el: g.rows[0].s, click: true },
+              { at: 6600, el: g.rows[2].s, click: true },
+              { at: 11000, el: riskBox, click: false }
             ],
             update: function (t) {
-              gradeUpdate(p, DC.DEMO_WEIGHTS, [typed('60', 2500, t, 110), '', typed('100', 6500, t, 110)]);
+              var mid = typed('20', 2800, t, 130);
+              var att = typed('100', 7600, t, 130);
+              items[0].score = mid;
+              items[2].score = att;
+              setIn(g.rows[0].s, mid);
+              setIn(g.rows[2].s, att);
+              var key = mid + '|' + att;
+              if (key !== last) {
+                last = key;
+                renderRisk(riskBox, ex, items, ex.grades.passLine);
+              }
             }
           };
         }
       },
       {
-        ch: 1, title: '風險預警：分數改變時即時更新', duration: 16000,
+        ch: 1, title: '快要被當：各項目需要多少分', duration: 14000, sample: 'A',
         subs: [
-          { at: 0, text: '分數一改，立刻重新計算' },
-          { at: 3000, text: '期中考 20 分，期末需 ' + NEED_A2 + ' 分（注意）' },
-          { at: 7500, text: '出席 0 分，期末需 ' + NEED_A3 + ' 分（警告）' },
-          { at: 12500, text: '門檻 70 與 85，可在設定頁調整' }
+          { at: 0, text: '「各項目個別需要多少」：每個尚未輸入的項目各算一次' },
+          { at: 3000, text: '期末考要 ' + perItemNeed + ' 分才能及格' },
+          { at: 8000, text: '其他未輸入的項目，以這裡設定的假設分數計算' }
         ],
         mount: function (frame) {
-          frame.setActive(2);
-          var p = gradePanel(frame.content);
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 0);
+          frame.setSample('A');
+          var ex = exOf('A');
+          var items = cloneItems(ex.grades.items);
+          var card = cardEl('及格線與成績項目');
+          var riskBox = h('div');
+          card.appendChild(riskBox);
+          renderRisk(riskBox, ex, items, ex.grades.passLine);
+          var section = h('div');
+          section.style.marginTop = '4px';
+          section.appendChild(h('h3', 'card-title-sm', '各項目個別需要多少'));
+          section.appendChild(h('p', 'hint', '其他未輸入的項目以此分數計算。'));
+          var others = inputEl({ cls: 'num', value: 60, label: '其他未輸入項目的假設分數' });
+          var calc = btnEl('計算各項目', 'btn small');
+          section.appendChild(kids(h('form', 'row'), [labelWith('其他未輸入項目的假設分數', others), calc]));
+          var piResult = h('div');
+          piResult.style.marginTop = '6px';
+          section.appendChild(piResult);
+          card.appendChild(section);
+          var g = gradeTable(items, ex.grades.passLine);
+          card.appendChild(g.wrap);
+          frame.body.appendChild(card);
+          var shown = false;
           return {
-            track: [
-              { at: 1800, el: p.S[0], click: true },
-              { at: 5800, el: p.S[2], click: true },
-              { at: 9000, el: p.result, click: true },
-              { at: 12500, el: p.pass, click: true }
-            ],
+            track: [{ at: 1800, el: calc, click: true }],
             update: function (t) {
-              gradeUpdate(p, DC.DEMO_WEIGHTS, [t < 2000 ? '60' : '20', '', t < 6000 ? '100' : '0']);
+              if (t < 2600 || shown) return;
+              shown = true;
+              piResult.textContent = '';
+              var r = root.GradeCore.perItemRequired(items, ex.grades.passLine, '60');
+              if (r.error) { piResult.appendChild(resultBox('impossible', 'x', r.error)); return; }
+              if (r.status === 'achieved') { piResult.appendChild(resultBox('achieved', 'check', '目前已達及格線，不需要再計算。')); return; }
+              r.items.forEach(function (it) {
+                var text = it.impossible
+                  ? it.name + '（權重 ' + it.weight + '%）：即使拿 100 分，在其他項目都是 60 分的情況下仍無法及格。'
+                  : it.name + '（權重 ' + it.weight + '%）：需要 ' + it.neededScore + ' 分（假設其他未輸入項目皆為 60 分）';
+                piResult.appendChild(resultBox(it.impossible ? 'impossible' : 'needed', 'info', text));
+              });
             }
           };
         }
       },
 
-      // ===== 中段教學：成績設定 =====
+      // ===== 成績設定 =====
       {
-        ch: 2, title: '成績設定：權重與及格線', duration: 17000,
+        ch: 2, title: '成績設定：權重加總不可超過 100%', duration: 15000, sample: 'A',
         subs: [
-          { at: 0, text: '每項權重加總不可超過 100%' },
-          { at: 5000, text: '超過時會提示錯誤，不會亂算' },
-          { at: 10000, text: '期中、期末、出席的權重都能改' },
-          { at: 14500, text: '改回正確的數字，結果就會重算' }
+          { at: 0, text: '每個項目的權重與及格線，都可以自行設定' },
+          { at: 3200, text: '把期末考的權重改成 80%，加總變成 120%' },
+          { at: 9000, text: '改回 60% 後，結果就會恢復正常' }
         ],
         mount: function (frame) {
-          frame.setActive(2);
-          var p = gradePanel(frame.content);
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 0);
+          frame.setSample('A');
+          var ex = exOf('A');
+          var items = cloneItems(ex.grades.items);
+          var card = cardEl('及格線與成績項目');
+          var riskBox = h('div');
+          card.appendChild(riskBox);
+          var g = gradeTable(items, ex.grades.passLine);
+          card.appendChild(g.wrap);
+          var msgP = h('p', 'msg', '');
+          card.appendChild(msgP);
+          frame.body.appendChild(card);
+          var last = '';
           return {
             track: [
-              { at: 1500, el: p.W[0], click: true },
-              { at: 3800, el: p.W[1], click: true },
-              { at: 8800, el: p.W[1], click: true },
-              { at: 12000, el: p.W[2], click: true },
-              { at: 15500, el: p.pass, click: true }
+              { at: 2200, el: g.rows[1].w, click: true },
+              { at: 9200, el: g.rows[1].w, click: true }
             ],
             update: function (t) {
-              var w1 = t < 4000 ? 60 : (t < 9000 ? 70 : 60);
-              gradeUpdate(p, [30, w1, 10], ['60', '', '100']);
+              var w = t >= 3300 && t < 9000 ? '80' : '60';
+              items[1].weight = w;
+              setIn(g.rows[1].w, w);
+              var err = root.GradeCore.validateGrades(items, ex.grades.passLine);
+              var key = w + '|' + (err || '');
+              if (key !== last) {
+                last = key;
+                msgP.textContent = err || '';
+                msgP.className = err ? 'msg err' : 'msg';
+                renderRisk(riskBox, ex, items, ex.grades.passLine);
+              }
             }
           };
         }
       },
 
-      // ===== 角色 B 示範 =====
+      // ===== 要拿書卷獎（範例 B）=====
       {
-        ch: 3, title: '書卷獎：目標 90 分，比較三種方案', duration: 17000,
+        ch: 3, title: '要拿書卷獎：比較目標方案', duration: 15500, sample: 'B',
         subs: [
-          { at: 0, text: '先輸入目標總分：90 分' },
-          { at: 4300, text: '按「比較方案」，三種方案各算出還需要的分數' },
-          { at: 9000, text: easiest + ' 最省力，平均只要 ' + easiestAvg + ' 分' },
-          { at: 13500, text: '拿 100 分也達不到，會顯示無法達到目標' }
+          { at: 0, text: '「目標與方案」：權重只需輸入一次' },
+          { at: 3200, text: '每個方案填入已知的分數，留空的項目就是要算的' },
+          { at: 6600, text: '按「比較方案」，算出各方案需要的平均分數' },
+          { at: 11200, text: '最省力的方案會標示「最省力」' }
         ],
         mount: function (frame) {
-          frame.setActive(2);
-          // 與「目標與方案」頁相同：目標總分、項目表（權重一欄＋每方案的分數＋刪除）、按鈕；結果為逐行的色塊
-          var SVG_NS = 'http://www.w3.org/2000/svg';
-          function icon(name) {
-            var s = document.createElementNS(SVG_NS, 'svg');
-            s.setAttribute('class', 'icon');
-            s.setAttribute('aria-hidden', 'true');
-            var u = document.createElementNS(SVG_NS, 'use');
-            u.setAttribute('href', '#i-' + name);
-            s.appendChild(u);
-            return s;
-          }
-          var target = h('span', 'tut-input');
-          var headRow = h('tr');
-          ['項目', '權重 %'].concat(DC.SCHEMES.map(function (s) { return s.name; })).concat(['']).forEach(function (x) {
-            headRow.appendChild(h('th', null, x));
-          });
-          var thead = kids(h('thead'), [headRow]);
-          var tbody = h('tbody');
-          DC.ITEM_NAMES.forEach(function (name, i) {
-            var cells = [
-              h('td', null, name),
-              kids(h('td'), [h('span', 'tut-input', String(DC.DEMO_WEIGHTS[i]))])
-            ];
-            DC.SCHEMES.forEach(function (s) {
-              var v = s.scores[i];
-              var cell = kids(h('td'), [h('span', 'tut-input', v === '' ? '未輸入' : String(v))]);
-              if (v === '') cell.firstChild.classList.add('ph');
-              cells.push(cell);
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 1);
+          frame.setSample('B');
+          var ex = exOf('B');
+          var t = ex.target;
+          var card = cardEl('目標分數與方案比較', '權重只需輸入一次。每個方案填入不同的已知分數，留空的項目就是要算出需要多少分的項目（最多 3 個方案）。');
+          var tgt = inputEl({ cls: 'num', value: t.target, label: '目標總分' });
+          card.appendChild(kids(h('form', 'row'), [labelWith('目標總分', tgt)]));
+          var tw = h('div');
+          tw.style.marginTop = '6px';
+          var table = h('table');
+          var hd = [['項目'], ['權重 %', true]];
+          t.schemeNames.forEach(function (n) { hd.push([n, false]); });
+          hd.push(['']);
+          table.appendChild(thead(hd));
+          var tb = h('tbody');
+          var scoreIns = [];
+          t.items.forEach(function (it) {
+            var n = inputEl({ type: 'text', cls: 'name', value: it.name, label: '項目名稱' });
+            var w = inputEl({ cls: 'num', value: it.weight, label: '權重 %' });
+            var cells = [td(n), td(w, true)];
+            var row = [];
+            t.schemeNames.forEach(function (_, j) {
+              var s = inputEl({ cls: 'score-input', value: it.scores[j], ph: '未輸入', label: '方案分數' });
+              row.push(s);
+              cells.push(td(s, true));
             });
-            cells.push(kids(h('td'), [tbtn('刪除', 'tut-btn danger')]));
-            tbody.appendChild(kids(h('tr'), cells));
+            cells.push(td(btnEl('刪除', 'btn danger small')));
+            scoreIns.push(row);
+            tb.appendChild(kids(h('tr'), cells));
           });
-          var table = kids(h('table', 'tut-table'), [thead, tbody]);
-          var addBtn = tbtn('＋ 項目', 'tut-btn');
-          var cmpBtn = tbtn('比較方案', 'tut-btn primary');
-          var resBox = h('div', 'tut-results');
-          var resEls = DC.SCHEMES.map(function () {
-            var r = h('div', 'tut-result');
-            r.hidden = true;
-            resBox.appendChild(r);
-            return r;
-          });
-          kids(frame.content, [
-            kids(h('div', 'tut-box'), [
-              kids(h('div', 'tut-field tut-stack'), [h('span', 'tut-label', '目標總分'), target]),
-              table,
-              kids(h('div', 'tut-btnrow'), [addBtn, cmpBtn]),
-              resBox
-            ])
-          ]);
+          table.appendChild(tb);
+          tw.appendChild(table);
+          card.appendChild(tw);
+          var bt = h('div');
+          bt.style.cssText = 'margin-top:6px;display:flex;gap:8px;flex-wrap:wrap';
+          var compareBtn = btnEl('比較方案', 'btn small');
+          kids(bt, [btnEl('＋ 項目', 'btn ghost small'), compareBtn]);
+          card.appendChild(bt);
+          var resBox = h('div');
+          resBox.style.marginTop = '6px';
+          card.appendChild(resBox);
+          frame.body.appendChild(card);
+          var shown = false;
           return {
-            track: [
-              { at: 1500, el: target, click: true },
-              { at: 4000, el: cmpBtn, click: true },
-              { at: 5500, el: resEls[0], click: true },
-              { at: 7000, el: resEls[1], click: true },
-              { at: 8500, el: resEls[2], click: true },
-              { at: 13500, el: resEls[2], click: true }
-            ],
-            update: function (t) {
-              var typedTarget = typed('90', 1500, t, 200);
-              setIn(target, typedTarget);
-              var shown = t >= 4000 && typedTarget === '90';
-              var cmp = shown ? DC.compareSchemes(90) : null;
-              DC.SCHEMES.forEach(function (s, j) {
-                var r = cmp && cmp.results ? cmp.results.filter(function (x) { return x.name === s.name; })[0] : null;
-                var el = resEls[j];
-                el.hidden = !r;
-                if (!r) return;
-                var cls = r.status === 'needed' ? 'needed' : (r.status === 'achieved' ? 'achieved' : 'impossible');
-                var iconName = r.status === 'needed' ? 'alert' : (r.status === 'achieved' ? 'check' : 'x');
-                var txt;
-                if (r.status === 'needed') txt = s.name + '：剩餘項目平均需要 ' + r.neededAvg + ' 分（已取得 ' + r.earned + ' 分，剩餘權重 ' + r.remainingWeight + '%）';
-                else if (r.status === 'achieved') txt = s.name + '：目前已取得 ' + r.earned + ' 分，已達目標。';
-                else txt = s.name + '：即使剩餘項目都拿 100 分，仍無法達到目標（目前 ' + r.earned + ' 分）。';
-                var best = t >= 9000 && cmp.easiest.indexOf(s.name) !== -1;
-                el.className = 'tut-result ' + cls;
-                el.textContent = '';
-                var span = h('span', null, txt);
-                if (best) {
-                  var badge = h('span', 'tut-badge');
-                  badge.appendChild(icon('star'));
-                  badge.appendChild(h('span', null, '最省力'));
-                  span.appendChild(badge);
-                }
-                kids(el, [icon(iconName), span]);
-              });
+            track: [{ at: 5300, el: compareBtn, click: true }],
+            update: function (tt) {
+              if (tt >= 5600 && !shown) {
+                shown = true;
+                renderSchemeResults(resBox, compared);
+              }
+              scrollBody(frame.body, resBox.offsetTop - 4, tt, 5600, 8200);
             }
           };
         }
       },
 
-      // ===== 中段教學：學分與課程 =====
+      // ===== 修課與學期規劃（範例 A）=====
       {
-        ch: 4, title: '新增課程與總覽', duration: 17000,
+        ch: 4, title: '修課：新增課程', duration: 16500, sample: 'A',
         subs: [
-          { at: 0, text: '在「修課」的「已選課程」填入課程名稱、類別、年級與學期' },
-          { at: 4800, text: '按「新增」，已選課程就會更新' },
-          { at: 10200, text: '總覽：合計 ' + sumC.total + ' 學分，必修 ' + mustC.credits + '（' + mustC.percent + '%）、通識 ' + genC.credits + '（' + genC.percent + '%）' },
-          { at: 14000, text: '沒有選修時，選修顯示 0 學分與 0%' }
+          { at: 0, text: '「修課」的已選課程：依學年與學期篩選' },
+          { at: 2600, text: '按「新增」，開啟新增課程的視窗' },
+          { at: 5200, text: '類別選「通識」，會出現領域與學門' },
+          { at: 9200, text: '填入課程名稱與學分，按「新增」' },
+          { at: 12800, text: '清單裡的學期共 ' + (coursesA2.length + 1) + ' 門、' + sumAfter + ' 學分' }
         ],
         mount: function (frame) {
-          frame.setActive(1);
-          // 與「已選課程」頁相同：新增課程表單（類別預設「必修」，學分預設 3），下方為已選課程表格
-          var nameIn = h('span', 'tut-input');
-          var catSel = h('span', 'tut-input tut-select', '必修');
-          var crIn = h('span', 'tut-input', '3');
-          var gradeSel = h('span', 'tut-input tut-select', '1 年級');
-          var semSel = h('span', 'tut-input tut-select', '上學期');
-          var addBtn = h('span', 'tut-fakebtn', '新增');
-          var form = kids(h('div', 'tut-box'), [
-            h('div', 'tut-ptitle', '新增課程'),
-            kids(h('div', 'tut-form'), [
-              kids(h('div', 'tut-field'), [h('span', 'tut-label', '課程名稱'), nameIn]),
-              kids(h('div', 'tut-field'), [h('span', 'tut-label', '類別'), catSel]),
-              kids(h('div', 'tut-field'), [h('span', 'tut-label', '學分'), crIn]),
-              kids(h('div', 'tut-field'), [h('span', 'tut-label', '年級'), gradeSel]),
-              kids(h('div', 'tut-field'), [h('span', 'tut-label', '學期'), semSel]),
-              addBtn
-            ])
-          ]);
-          var rowEls = [];
-          var tbody = h('tbody');
-          for (var k = 0; k < 3; k++) {
-            var tr = h('tr');
-            tr.hidden = true;
-            tbody.appendChild(tr);
-            rowEls.push(tr);
+          frame.setPage(1);
+          frame.setSub(COURSE_SUB, 0);
+          frame.setSample('A');
+          var ex = exOf('A');
+          var SC = root.StudentCore;
+          var list = ex.courses.filter(function (c) { return c.term === '2-1'; });
+          var card = h('div', 'card');
+          var head = h('div', 'card-head');
+          var openBtn = btnEl('新增', 'btn small');
+          kids(head, [h('h2', null, '已選課程'), openBtn]);
+          card.appendChild(head);
+          var filt = h('form', 'row');
+          filt.style.marginBottom = '6px';
+          var fg = selectEl(SC.gradeOptions().map(function (o) { return { value: o.value, text: o.label }; }), '2');
+          var fs = selectEl([{ value: '1', text: '上學期' }, { value: '2', text: '下學期' }], '1');
+          kids(filt, [labelWith('學年', fg), labelWith('學期', fs)]);
+          card.appendChild(filt);
+          var summary = h('p', 'msg', '二年級上學期：共 ' + list.length + ' 門，' + sum21 + ' 學分');
+          card.appendChild(summary);
+          var listBox = h('div');
+          var tbl = courseTable(ex, list);
+          listBox.appendChild(tbl);
+          var added = courseRow(ex, { name: '英文（三）', category: '通識', credits: newCredits, term: '2-1', domainCodes: ['A06'], grades: {} });
+          added.style.display = 'none';
+          tbl.querySelector('tbody').appendChild(added);
+          card.appendChild(listBox);
+          frame.body.appendChild(card);
+
+          // 新增課程的視窗
+          var dlg = addModal(frame, ex);
+          frame.modal.hidden = true;
+          var areaSet = false;
+          return {
+            track: [
+              { at: 1500, el: openBtn, click: true },
+              { at: 4900, el: dlg.cat, click: true },
+              { at: 8900, el: dlg.add, click: true }
+            ],
+            update: function (t) {
+              frame.modal.hidden = !(t >= 2000 && t < 9500);
+              var general = t >= 5000;
+              dlg.cat.value = general ? '通識' : '必修';
+              dlg.showGeneral(general && t < 9500);
+              if (t >= 5600 && !areaSet) { areaSet = true; dlg.setArea('語文表達'); }
+              if (t < 5600) areaSet = false;
+              if (t >= 5600 && t < 9500) dlg.domain.value = t >= 6600 ? 'A06' : '';
+              dlg.name.value = typed('英文（三）', 6400, t, 150);
+              dlg.credits.value = t >= 8000 ? '2' : '3';
+              added.style.display = t >= 9500 ? '' : 'none';
+              summary.textContent = t >= 9500
+                ? '二年級上學期：共 ' + (list.length + 1) + ' 門，' + sumAfter + ' 學分'
+                : '二年級上學期：共 ' + list.length + ' 門，' + sum21 + ' 學分';
+            }
+          };
+        }
+      },
+      {
+        ch: 4, title: '學期規劃與每學期上下限', duration: 24000, sample: 'A',
+        subs: [
+          { at: 0, text: '修課的「學期規劃」：依學期看學分與提醒' },
+          { at: 4200, text: '只有「選修」學分的提醒，請確認是否有規劃' },
+          { at: 8200, text: '到「設定」調整每學期的學分上限' },
+          { at: 11000, text: '把二年級上學期上限改為 12，超過會標示' },
+          { at: 17400, text: '回到「學期規劃」，就會看到超過上限的提醒' }
+        ],
+        mount: function (frame) {
+          frame.setSample('A');
+          var ex = exOf('A');
+          var courses = ex.courses;
+          var limit0 = limitsOf(ex);
+          var limit1 = Object.assign({}, limit0, { '2-1': 12 });
+          var planA = planPanel(ex, courses, limit0);
+          var planB = planPanel(ex, courses, limit1);
+          planB.style.display = 'none';
+          var term = termTableCard(ex, courses);
+          term.card.style.display = 'none';
+          frame.body.appendChild(planA);
+          frame.body.appendChild(planB);
+          frame.body.appendChild(term.card);
+          var mode = '';
+          return {
+            track: [
+              { at: 8000, el: frame.navBtns[6], click: true },
+              { at: 10600, el: term.upIn, click: true },
+              { at: 17000, el: frame.navBtns[1], click: true }
+            ],
+            update: function (t) {
+              var m = t < 8000 ? 'plan' : (t < 17000 ? 'settings' : 'plan2');
+              if (m !== mode) {
+                mode = m;
+                if (m === 'settings') {
+                  frame.setPage(6);
+                  frame.setSub([]);
+                  planA.style.display = 'none'; planB.style.display = 'none'; term.card.style.display = '';
+                } else {
+                  frame.setPage(1);
+                  frame.setSub(COURSE_SUB, 1);
+                  planA.style.display = m === 'plan' ? '' : 'none';
+                  planB.style.display = m === 'plan2' ? '' : 'none';
+                  term.card.style.display = 'none';
+                }
+              }
+              // 二年級上學期的上限：原本 25，改成 12 的過程（清空、輸入 1、輸入 12）
+              term.upIn.value = t < 9000 ? '25' : (t < 9400 ? '' : (t < 9800 ? '1' : '12'));
+            }
+          };
+        }
+      },
+
+      // ===== 成績中位數（範例 C）=====
+      {
+        ch: 5, title: '總覽：學分進度與提醒', duration: 19000, sample: 'C',
+        subs: [
+          { at: 0, text: '「總覽」：畢業進度、各類別學分與占比' },
+          { at: 5000, text: '每學期的學分，超過上限或未達下限都會標示' },
+          { at: 10500, text: '提醒與通識領域，會依課程即時更新' },
+          { at: 15500, text: '成績中位數的大學生，目前沒有提醒' }
+        ],
+        mount: function (frame) {
+          frame.setPage(0);
+          frame.setSub([]);
+          frame.setSample('C');
+          var ex = exOf('C');
+          var courses = ex.courses;
+          var r = analyzeOf(ex, courses);
+          var gen = generalOf(ex, courses);
+          var HC = root.HealthCore;
+          var box = frame.body;
+          var gradCredits = ex.settings.gradCredits;
+          var c1 = cardEl('畢業進度');
+          var stats = h('div', 'stat-grid');
+          [
+            { label: '總學分', value: r.total, note: r.unscheduledCredits ? '含未排入學期 ' + r.unscheduledCredits + ' 學分' : '' },
+            { label: '課程數', value: r.courseCount, note: r.unscheduledCount ? '未排入學期 ' + r.unscheduledCount + ' 門' : '' },
+            { label: '修課學期數', value: r.activeTermCount, note: '共 ' + r.termCount + ' 學期' }
+          ].forEach(function (s) {
+            var kk = [h('div', 'stat-label', s.label), h('div', 'stat-value', String(s.value))];
+            if (s.note) kk.push(h('div', 'stat-note', s.note));
+            stats.appendChild(kids(h('div', 'stat'), kk));
+          });
+          c1.appendChild(stats);
+          var gb = h('div');
+          gb.style.marginTop = '8px';
+          if (r.gradCredits) {
+            gb.appendChild(h('div', 'total', '已修 ' + r.total + ' / ' + r.gradCredits + ' 學分（' + r.gradPercent + '%）'));
+            gb.appendChild(progressBar(r.gradPercent));
+            var left = r.gradCredits - r.total;
+            gb.appendChild(h('p', 'msg', left > 0 ? '尚差 ' + left + ' 學分。' : '已達畢業學分。'));
           }
-          var listTable = kids(h('table', 'tut-table'), [
-            kids(h('thead'), [kids(h('tr'), ['課程名稱', '類別', '學分', '學期'].map(function (x) { return h('th', null, x); }))]),
-            tbody
-          ]);
-          var listBox = kids(h('div', 'tut-box'), [h('div', 'tut-ptitle', '已選課程'), listTable]);
-          // 總覽：與頁面相同的「類別學分占比」區塊
-          var ovBox = h('div', 'tut-box');
-          ovBox.hidden = true;
-          var totalLine = h('div', 'tut-hint', '');
-          kids(ovBox, [h('div', 'tut-ptitle', '類別學分占比'), totalLine]);
-          var bars = F.credits.byCategory.map(function (c) {
-            var fill = h('div', c.category === '通識' ? 'alt' : '');
-            var val = h('span', null, '');
-            var row = kids(h('div', 'tut-bar-row'), [h('span', null, c.category), kids(h('div', 'tut-bar'), [fill]), val]);
-            ovBox.appendChild(row);
-            return { cat: c.category, fill: fill, val: val, row: row, pct: c.percent, credits: c.credits };
+          c1.appendChild(gb);
+          var bars = h('div', 'tbars');
+          HC.categoryLines(r.byCategory, ex.settings.categoryTargets || {}).forEach(function (ln) {
+            bars.appendChild(tbarRow(ln.category, ln.percent, ln.detail));
           });
-          kids(frame.content, [form, listBox, ovBox]);
+          c1.appendChild(bars);
+          box.appendChild(c1);
 
-          // 三筆課程的輸入時程；按「新增」後名稱清空，類別與學分維持上一次的設定
-          var phases = [
-            { end: 2600, name: EX.calculus.name, cat: '必修', cr: '3', nameAt: 900, catAt: 1800, crAt: 2100 },
-            { end: 4600, name: EX.dataStructure.name, cat: '必修', cr: '3', nameAt: 3300, catAt: 4000, crAt: 4100 },
-            { end: 6600, name: EX.philosophy.name, cat: '通識', cr: '2', nameAt: 5300, catAt: 6000, crAt: 6100 }
-          ];
-          var rowAt = [2800, 4800, 6800];
-          var terms = ['一上', '二上', '一上'];
-          var grades = ['1 年級', '2 年級', '1 年級'];
+          var c2 = cardEl('每學期學分');
+          var maxCredits = Math.max(1, r.terms.reduce(function (m, t) { return Math.max(m, t.credits, t.limit || 0, t.minCredits || 0); }, 0));
+          r.terms.forEach(function (t) {
+            var tag;
+            if (t.count === 0) tag = h('span', 'tag muted', '尚未規劃');
+            else if (t.status === 'over') tag = h('span', 'tag danger', '超過上限 ' + t.limit);
+            else if (t.belowMin) tag = h('span', 'tag attn', '目前未達下限 ' + t.minCredits);
+            else tag = h('span', 'tag ok', '正常');
+            var bar = h('div', 'bar');
+            bar.appendChild(h('span'));
+            bar.firstChild.style.width = Math.round(t.credits / maxCredits * 100) + '%';
+            c2.appendChild(kids(h('div', 'cat-row'), [
+              h('div', 'cat-name', t.label), bar,
+              kids(h('div', 'cat-num'), [document.createTextNode(t.credits + ' 學分 '), tag])
+            ]));
+          });
+          box.appendChild(c2);
+
+          var c3 = cardEl('提醒');
+          var all = r.warnings.concat(gen.warnings || []);
+          if (all.length === 0) c3.appendChild(h('div', 'empty', '目前沒有提醒。'));
+          else all.forEach(function (m) { c3.appendChild(resultBox('watch', 'alert', m)); });
+          box.appendChild(c3);
+
+          var c4 = cardEl('通識領域');
+          var unmet = 0;
+          gen.groups.forEach(function (grp) {
+            grp.subgroups.forEach(function (s) { if (!s.met) unmet++; });
+            c4.appendChild(h('p', 'msg', grp.name + '：已修 ' + grp.credits + ' / ' + grp.required + ' 學分'));
+          });
+          c4.appendChild(h('p', 'msg', unmet > 0 ? '尚有 ' + unmet + ' 個領域未達標。' : '各領域皆已達標。'));
+          box.appendChild(c4);
+
           return {
-            track: [
-              { at: 900, el: nameIn, click: true },
-              { at: 2300, el: crIn, click: true },
-              { at: 2600, el: addBtn, click: true },
-              { at: 3300, el: gradeSel, click: true },
-              { at: 3600, el: nameIn, click: true },
-              { at: 4000, el: catSel, click: true },
-              { at: 4500, el: addBtn, click: true },
-              { at: 5300, el: gradeSel, click: true },
-              { at: 5600, el: nameIn, click: true },
-              { at: 6000, el: catSel, click: true },
-              { at: 6100, el: crIn, click: true },
-              { at: 6600, el: addBtn, click: true },
-              { at: 9300, el: frame.nav[0], click: true },
-              { at: 12500, el: bars[1].row, click: true },
-              { at: 15500, el: bars[0].row, click: true }
-            ],
+            track: [],
             update: function (t) {
-              var ph = phases[t < 2600 ? 0 : (t < 4600 ? 1 : 2)];
-              var inPhase = t < ph.end;
-              setIn(nameIn, inPhase && t >= ph.nameAt ? typed(ph.name, ph.nameAt, t, 180) : '');
-              setSel(catSel, t >= ph.catAt ? ph.cat : '必修', false);
-              setSel(gradeSel, grades[t >= 5300 ? 2 : (t >= 3300 ? 1 : 0)], false);
-              setIn(crIn, inPhase && t >= ph.crAt ? ph.cr : '3');
-              rowEls.forEach(function (r, i) {
-                r.hidden = t < rowAt[i];
-                if (!r.hidden) {
-                  r.textContent = '';
-                  kids(r, [
-                    h('td', null, phases[i].name),
-                    h('td', null, phases[i].cat),
-                    h('td', null, phases[i].cr),
-                    h('td', null, terms[i])
-                  ]);
-                }
-              });
-              var overview = t >= 10000;
-              listBox.hidden = overview;
-              form.hidden = overview;
-              ovBox.hidden = !overview;
-              frame.setActive(overview ? 0 : 1);
-              if (overview) {
-                var ramp = clamp((t - 10000) / 1200, 0, 1);
-                totalLine.textContent = '總計 ' + sumC.total + ' 學分';
-                bars.forEach(function (b) {
-                  b.fill.style.width = (b.pct * ramp) + '%';
-                  b.val.textContent = b.credits + ' 學分 · ' + b.pct + '%';
-                });
-              }
+              scrollBody(box, box.scrollHeight - box.clientHeight, t, 800, 17500);
             }
           };
         }
       },
 
-      // ===== 角色 C 示範 =====
+      // ===== 各科成績、GPA 與棄保（範例 B）=====
       {
-        ch: 5, title: '成績中位數：規劃學期與學分上限', duration: 14000,
+        ch: 6, title: '各科成績與每科的最終成績', duration: 16000, sample: 'B',
         subs: [
-          { at: 0, text: '在「修課」的「已選課程」指定每門課的學期' },
-          { at: 3000, text: '每學期的學分自動加總' },
-          { at: 6500, text: '一上 7 學分，超過上限 5 就提醒' },
-          { at: 8000, text: '上限在「設定」頁逐學期輸入，一上調到 7' },
-          { at: 10500, text: '回到修課，提醒就消失' }
+          { at: 0, text: '成績頁的「各科成績」：每門課各自輸入成績項目' },
+          { at: 3500, text: '微積分三個項目都輸入完成，會算出最終成績、等第與積點' },
+          { at: 9500, text: '下方「各科摘要」列出每門課的狀態' }
         ],
         mount: function (frame) {
-          // 「學期規劃」頁與「設定」頁（學期上限）是兩個頁面，影片以切換呈現
-          frame.setActive(1);
-          var limitIn = h('span', 'tut-input');
-          var limitBox = kids(h('div', 'tut-box'), [
-            h('div', 'tut-hint', '設定頁：各學期分別設定學分上限（選填）'),
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '一上學分上限（選填）'), limitIn])
-          ]);
-          var grid = h('div', 'tut-terms');
-          var cards = DC.TERMS.map(function (term) {
-            var title = h('div', 'tut-term-name', term);
-            var sub = h('div', 'tut-term-cred', '');
-            var empty = h('div', 'tut-hint', '尚未排課');
-            var list = h('div', 'tut-chips-course');
-            var card = kids(h('div', 'tut-term'), [title, sub, empty, list]);
-            grid.appendChild(card);
-            return { term: term, card: card, sub: sub, empty: empty, list: list };
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 2);
+          frame.setSample('B');
+          var ex = exOf('B');
+          var scale = scaleOf(ex);
+          var card = cardEl('各科成績', '每門課可以有自己的成績項目；權重加總不可超過 100%。課程請先在「修課」新增。');
+          var sel = selectEl(ex.courses.map(function (c, i) { return { value: String(i), text: c.name }; }), '0');
+          var pass = inputEl({ cls: 'num', value: ex.courses[0].grades.passLine, label: '及格線' });
+          card.appendChild(kids(h('form', 'row'), [labelWith('課程', sel), labelWith('及格線', pass)]));
+          var c0 = ex.courses[0];
+          var tw = h('div');
+          tw.style.marginTop = '6px';
+          var table = h('table');
+          table.appendChild(thead([['項目'], ['權重 %', true], ['分數（可留空）', true], ['']]));
+          var tb = h('tbody');
+          c0.grades.items.forEach(function (it) {
+            tb.appendChild(kids(h('tr'), [
+              td(inputEl({ type: 'text', cls: 'name', value: it.name })),
+              td(inputEl({ cls: 'num', value: it.weight }), true),
+              td(inputEl({ cls: 'score-input', value: it.score }), true),
+              td(btnEl('刪除', 'btn danger small'))
+            ]));
           });
-          var chipAt = [3000, 3800, 4800, 5600];
-          var chips = DC.PLAN_COURSES.map(function (c) {
-            var chip = h('div', 'tut-course-chip', '・' + c.name + '（' + c.credits + '）');
-            chip.hidden = true;
-            cards.filter(function (x) { return x.term === c.term; })[0].list.appendChild(chip);
-            return chip;
-          });
-          var msg = h('div', 'tut-msg');
-          msg.style.whiteSpace = 'pre-line'; // 每則提醒各占一行，與頁面相同
-          var planBox = kids(h('div', 'tut-box'), [grid, msg]);
-          kids(frame.content, [limitBox, planBox]);
+          table.appendChild(tb);
+          tw.appendChild(table);
+          card.appendChild(tw);
+          var result = h('div');
+          result.style.marginTop = '6px';
+          courseResultNodes(ex, c0, scale).forEach(function (n) { result.appendChild(n); });
+          card.appendChild(result);
+          var sumH = h('h3', 'card-title-sm', '各科摘要');
+          sumH.style.marginTop = '10px';
+          card.appendChild(sumH);
+          var st = h('table');
+          st.appendChild(thead([['課程'], ['學分', true], ['目前平均', true], ['狀態'], ['等第'], ['積點', true]]));
+          var stb = h('tbody');
+          ex.courses.forEach(function (c) { stb.appendChild(gbSummaryRow(ex, c, scale)); });
+          st.appendChild(stb);
+          card.appendChild(st);
+          frame.body.appendChild(card);
           return {
-            track: [
-              { at: 2600, el: cards[0].card, click: true },
-              { at: 4300, el: cards[1].card, click: true },
-              { at: 6200, el: cards[0].card, click: true },
-              { at: 7800, el: frame.nav[3], click: true },
-              { at: 8600, el: limitIn, click: true },
-              { at: 9300, el: frame.nav[1], click: true }
-            ],
+            track: [{ at: 2600, el: pass, click: false }],
             update: function (t) {
-              var inSettings = t >= 8000 && t < 9500;
-              limitBox.hidden = !inSettings;
-              planBox.hidden = inSettings;
-              frame.setActive(inSettings ? 3 : 1);
-              var limit = t < 8600 ? 5 : 7;
-              setIn(limitIn, String(limit));
-              var visible = DC.PLAN_COURSES.filter(function (c, i) { return t >= chipAt[i]; });
-              DC.PLAN_COURSES.forEach(function (c, i) { chips[i].hidden = t < chipAt[i]; });
-              var terms = DC.planTerms(visible, limit);
-              var warn = [];
-              cards.forEach(function (c, i) {
-                var tm = terms[i];
-                var over = tm.status === 'over';
-                c.sub.textContent = tm.credits + ' 學分 ／ 上限 ' + limit + (over ? '（超過）' : '');
-                c.empty.hidden = tm.count !== 0;
-                c.card.classList.toggle('hl', over);
-                if (over) warn.push(tm.term + ' 學分 ' + tm.credits + '，超過上限 ' + tm.limit + ' 學分。');
-              });
-              msg.className = 'tut-msg' + (warn.length ? ' err' : '');
-              msg.textContent = warn.length ? warn.join('\n') : '目前沒有需要注意的事項。';
+              scrollBody(frame.body, sumH.offsetTop - 4, t, 9000, 15500);
             }
           };
         }
       },
       {
-        ch: 5, title: '學分平衡：類別占比與荒廢提醒', duration: 14000,
+        ch: 6, title: 'GPA 與策略性棄保模擬', duration: 20000, sample: 'B',
         subs: [
-          { at: 0, text: '總覽依類別加總' },
-          { at: 4000, text: '必修 ' + catMust.credits + ' 學分（' + catMust.percent + '%）、通識 ' + catGen.credits + ' 學分（' + catGen.percent + '%）' },
-          { at: 8200, text: '沒有選修學分，系統會提醒' },
-          { at: 11500, text: '學分平衡，才不會荒廢某一類' }
+          { at: 0, text: '「GPA 與門檻」：權重全部輸入完成的課程才計入' },
+          { at: 4500, text: '各學期 GPA 依學期分別計算' },
+          { at: 10000, text: '「策略性棄保模擬」：假設某科當掉，看對 GPA 的影響' },
+          { at: 15000, text: '依保住順序排列，優先度高、學分多的課先保住' }
         ],
         mount: function (frame) {
-          frame.setActive(0);
-          var box = kids(h('div', 'tut-box'), [h('div', 'tut-ptitle', '類別學分占比'), h('div', 'tut-hint', '總計 ' + catSum.total + ' 學分')]);
-          var rows = catSum.byCategory.map(function (c) {
-            var fill = h('div', c.category === '通識' ? 'alt' : '');
-            var val = h('span', null, '');
-            var row = kids(h('div', 'tut-bar-row'), [h('span', null, c.category), kids(h('div', 'tut-bar'), [fill]), val]);
-            box.appendChild(row);
-            return { c: c, fill: fill, val: val, row: row };
-          });
-          var msg = h('div', 'tut-msg');
-          kids(frame.content, [box, kids(h('div', 'tut-box'), [msg])]);
-          var rowOf = function (cat) { return rows.filter(function (r) { return r.c.category === cat; })[0].row; };
+          frame.setPage(2);
+          frame.setSub(GRADE_SUB, 2);
+          frame.setSample('B');
+          var ex = exOf('B');
+          var gpaCard = gpaSections(ex);
+          frame.body.appendChild(gpaCard);
+          var simCard = gpaCard.lastChild;
           return {
-            track: [
-              { at: 1000, el: rowOf('必修'), click: true },
-              { at: 2600, el: rowOf('通識'), click: true },
-              { at: 4000, el: rowOf('選修'), click: true },
-              { at: 8000, el: rowOf('選修'), click: true },
-              { at: 10500, el: msg, click: true },
-              { at: 12500, el: rowOf('必修'), click: true }
-            ],
+            track: [],
             update: function (t) {
-              var ramp = clamp(t / 3000, 0, 1);
-              rows.forEach(function (r) {
-                r.fill.style.width = (r.c.percent * ramp) + '%';
-                r.val.textContent = r.c.credits + ' 學分 · ' + r.c.percent + '%';
-              });
-              if (t >= 8200 && catElective.credits === 0) {
-                msg.className = 'tut-msg err';
-                msg.textContent = '尚未修習任何「選修」學分，請確認是否有規劃。';
-              } else {
-                msg.className = 'tut-msg';
-                msg.textContent = '各類別都有學分，才不會荒廢某一類。';
-              }
+              scrollBody(frame.body, simCard.offsetTop - 4, t, 9500, 15500);
             }
           };
         }
       },
 
       // ===== 設定與重新播放 =====
-      // ===== 各科成績、GPA 與棄保模擬（v1.26） =====
       {
-        ch: 6, title: '各科成績、GPA 與棄保模擬', duration: 18000,
+        ch: 7, title: '設定：入學學年與各項門檻', duration: 18000, sample: 'A',
         subs: [
-          { at: 0, text: '每門課都有自己的成績項目與權重' },
-          { at: 4000, text: '權重全部輸入後，才算出最終成績與等第' },
-          { at: 8500, text: '依學分加權算出 GPA（示範對照表）' },
-          { at: 13000, text: '棄保模擬：假設某科當掉，GPA 會掉多少' },
-          { at: 16000, text: '必修或學分高的課，優先保住' }
+          { at: 0, text: '「設定」頁：入學學年決定目前的年級' },
+          { at: 4000, text: '畢業學分與各類別目標，用於總覽與畢業條件檢查' },
+          { at: 9000, text: '通識與外語、風險門檻與 GPA 門檻，都可以調整' }
         ],
         mount: function (frame) {
-          frame.setActive(2);
-          var d = gradeDemo();
-          var box = h('div', 'tut-box');
-          var table = h('table', 'tut-table');
-          var hr = h('tr');
-          ['課程', '學分', '最終成績', '等第', '積點'].forEach(function (x) { hr.appendChild(h('th', null, x)); });
-          table.appendChild(kids(h('thead'), [hr]));
-          var tbody = h('tbody');
-          table.appendChild(tbody);
-          var cells = d.courses.map(function (c, i) {
-            var fin = h('td', null, '—');
-            var lt = h('td', null, '—');
-            var gp = h('td', null, '—');
-            tbody.appendChild(kids(h('tr'), [h('td', null, c.name), h('td', null, String(c.credits)), fin, lt, gp]));
-            return { fin: fin, lt: lt, gp: gp, s: d.sums[i] };
+          frame.setPage(6);
+          frame.setSub([]);
+          frame.setSample('A');
+          var ex = exOf('A');
+          var box = frame.body;
+          var c1 = cardEl('入學學年與年級', '入學學年（民國，例如 114）用來自動判斷目前的年級與學期，每學年自動升級。');
+          c1.appendChild(kids(h('form', 'row'), [labelWith('入學學年（民國）', inputEl({ cls: 'num', value: ex.settings.enrollYear, label: '入學學年' }))]));
+          box.appendChild(c1);
+          var c2 = cardEl('學分設定', '留空表示不設定。');
+          c2.appendChild(kids(h('form', 'row'), [labelWith('畢業學分（選填）', inputEl({ cls: 'num', value: ex.settings.gradCredits, label: '畢業學分' }))]));
+          var ctargets = ex.settings.categoryTargets || {};
+          c2.appendChild(h('h3', 'card-title-sm', '各類別學分目標'));
+          c2.appendChild(h('p', 'hint', '用於總覽與畢業條件檢查的類別進度；留空表示不設定。'));
+          c2.appendChild(kids(h('form', 'row'), [
+            labelWith('必修目標', inputEl({ cls: 'num', value: ctargets['必修'], label: '必修目標' })),
+            labelWith('選修目標', inputEl({ cls: 'num', value: ctargets['選修'], label: '選修目標' })),
+            labelWith('通識目標', inputEl({ cls: 'num', value: ctargets['通識'], label: '通識目標' }))
+          ]));
+          box.appendChild(c2);
+          var c3 = cardEl('通識與外語');
+          var cb = h('input');
+          cb.type = 'checkbox';
+          cb.checked = ex.settings.countForeignLanguageAsGeneralEd !== false;
+          cb.tabIndex = -1;
+          var cl = h('label', 'hint');
+          cl.style.cssText = 'display:flex;flex-direction:row;gap:8px;align-items:center;margin:0';
+          kids(cl, [cb, document.createTextNode('外語領域（英文課）計入通識')]);
+          c3.appendChild(cl);
+          box.appendChild(c3);
+          var c4 = cardEl('及格風險門檻', '預設為注意 70、警告 85。');
+          c4.appendChild(kids(h('form', 'row'), [
+            labelWith('注意（需要分數超過）', inputEl({ cls: 'num', value: ex.settings.riskWatch, label: '注意' })),
+            labelWith('警告（需要分數超過）', inputEl({ cls: 'num', value: ex.settings.riskDanger, label: '警告' }))
+          ]));
+          box.appendChild(c4);
+          var c5 = cardEl('GPA 門檻與等第對照表', '示範用的 4.3 制對照表，各校規定不同，請以教務處公告為準。門檻與對照表用於「成績」頁的 GPA 判斷。');
+          c5.appendChild(kids(h('form', 'row'), [labelWith('GPA 門檻（示範）', inputEl({ cls: 'num', value: ex.settings.gpaThreshold, label: 'GPA 門檻' }))]));
+          var sc = h('table');
+          sc.appendChild(thead([['等第'], ['分數下限', true], ['積點', true]]));
+          var scb = h('tbody');
+          root.GpaCore.DEFAULT_SCALE.forEach(function (r) {
+            scb.appendChild(kids(h('tr'), [
+              td(inputEl({ type: 'text', cls: 'num', value: r.letter, label: '等第' })),
+              td(inputEl({ cls: 'num', value: r.min }), true),
+              td(inputEl({ cls: 'num', value: r.gp }), true)
+            ]));
           });
-          var gpaLine = h('div', 'tut-result');
-          var simMsg = h('div', 'tut-msg');
-          var simTable = h('table', 'tut-table');
-          kids(box, [table, gpaLine, simMsg, simTable]);
-          frame.content.appendChild(box);
-
-          var simBuilt = false;
-          function buildSim() {
-            var sh = h('tr');
-            ['順序', '課程', '優先度', '當掉後 GPA', 'GPA 下降'].forEach(function (x) { sh.appendChild(h('th', null, x)); });
-            simTable.appendChild(kids(h('thead'), [sh]));
-            var sb = h('tbody');
-            simTable.appendChild(sb);
-            d.sim.rows.forEach(function (r, i) {
-              sb.appendChild(kids(h('tr'), [
-                h('td', null, String(i + 1)), h('td', null, r.name), h('td', null, PRIORITY_TEXT[r.priority]),
-                h('td', null, r.gpaIfDropped == null ? '—' : String(r.gpaIfDropped)),
-                h('td', null, r.deltaGpa == null ? '—' : String(r.deltaGpa))
-              ]));
-            });
-          }
-
+          sc.appendChild(scb);
+          c5.appendChild(sc);
+          box.appendChild(c5);
           return {
-            track: [
-              { at: 2500, el: cells[0].fin, click: true },
-              { at: 8000, el: gpaLine, click: true },
-              { at: 13500, el: simTable, click: true }
-            ],
+            track: [],
             update: function (t) {
-              var on = t >= 4000;
-              cells.forEach(function (x) {
-                x.fin.textContent = on ? String(x.s.final) : '—';
-                x.lt.textContent = on && x.s.letter ? x.s.letter : '—';
-                x.gp.textContent = on && x.s.gp != null ? String(x.s.gp) : '—';
-              });
-              gpaLine.textContent = t >= 8500 ? 'GPA ' + d.gpa.gpa + '（學分 ' + d.gpa.credits + '）' : '';
-              var simOn = t >= 13000;
-              simMsg.textContent = simOn ? '目前 GPA ' + d.sim.baseGpa + '；依保住順序排列' : '';
-              if (simOn && !simBuilt) { simBuilt = true; buildSim(); }
-              if (!simOn && simBuilt) { simBuilt = false; simTable.textContent = ''; }
+              scrollBody(box, box.scrollHeight - box.clientHeight, t, 2000, 17000);
             }
           };
         }
       },
       {
-        ch: 7, title: '設定入學學年，重新播放', duration: 20000,
+        ch: 7, title: '重新播放與不再顯示', duration: 12000, sample: null,
         subs: [
-          { at: 0, text: '到「設定」輸入入學學年' },
-          { at: 6000, text: '年級會依入學學年自動判斷，每學年升級' },
-          { at: 11000, text: '之後按「教學與示範」即可重播' },
-          { at: 15500, text: '勾選不再顯示，下次就不會自動跳出' },
-          { at: 19000, text: '播完按「確認」，開始使用' }
+          { at: 0, text: '隨時可以按側欄最下方的「教學與示範」重新播放' },
+          { at: 4500, text: '勾選「不再顯示教學與示範」，之後開啟網站就不會自動播放' },
+          { at: 9000, text: '「跳過新手教學」可略過本次；播完後按鈕會變成「確認」' }
         ],
         mount: function (frame) {
-          frame.setActive(3);
-          var enroll = h('span', 'tut-input tut-select');
-          var grade = h('span', 'tut-input tut-select');
-          var check = h('span', 'tut-mockcheck');
-          kids(check, [h('b', null, ''), h('span', null, '不再顯示教學與示範')]);
-          var setBox = kids(h('div', 'tut-box'), [
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '入學學年'), enroll]),
-            kids(h('div', 'tut-line'), [h('span', 'tut-label', '年級'), grade])
-          ]);
-          kids(frame.content, [setBox, kids(h('div', 'tut-box'), [check])]);
+          frame.setPage(-1);
+          frame.setSub([]);
+          frame.setSample(null);
+          frame.body.appendChild(cardEl('教學與示範', '隨時可以從側欄最下方重新播放這段影片。'));
           return {
-            track: [
-              { at: 1500, el: enroll, click: true },
-              { at: 4700, el: grade, click: true },
-              { at: 11000, el: frame.nav[4], click: true },
-              { at: 15000, el: check, click: true }
-            ],
+            track: [{ at: 2200, el: frame.infoBtn, click: true }],
             update: function (t) {
-              setSel(enroll, t < 1800 ? '請輸入' : '114', t < 1800);
-              setSel(grade, t < 5000 ? '—' : '2 年級', false);
-              check.classList.toggle('on', t >= 15200);
-              frame.setActive(t >= 11000 ? 4 : 3);
+              frame.infoBtn.classList.toggle('on', t >= 2200);
             }
           };
         }
@@ -1105,13 +1539,41 @@
     });
   }
 
+  /** 游標依 track 移動：track 的每一項 {at, el, click} 代表「在 at 毫秒抵達 el」 */
+  function cursorUpdate(stage, cursor, track, start, t) {
+    var sRect = stage.getBoundingClientRect();
+    function posOf(el) {
+      var r = el.getBoundingClientRect();
+      return { x: r.left - sRect.left + Math.min(r.width * 0.25, 48), y: r.top - sRect.top + r.height / 2 };
+    }
+    var from = start || { x: sRect.width * 0.6, y: sRect.height * 0.55 };
+    var k = 0;
+    while (k < track.length && track[k].at <= t) k++;
+    var prev = k > 0 ? track[k - 1] : null;
+    if (prev) from = posOf(prev.el);
+    var pos = from;
+    if (k < track.length) {
+      var next = track[k];
+      var begin = next.at - MOVE_MS;
+      if (t > begin) {
+        var p = clamp((t - begin) / MOVE_MS, 0, 1);
+        var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        var to = posOf(next.el);
+        pos = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
+      }
+    }
+    cursor.style.transform = 'translate(' + pos.x.toFixed(1) + 'px,' + pos.y.toFixed(1) + 'px)';
+    cursor.classList.toggle('pressed', !!(prev && prev.click && t - prev.at < PRESS_MS));
+  }
+
   function setScene(i, t) {
     var sc = st.scenes[i];
     clearFrames();
     st.index = i;
     st.scene = sc;
     st.t = t || 0;
-    var frame = buildFrame(DOM.stage);
+    var frame = buildShell(DOM.stage);
+    frame.body.textContent = '';
     st.view = sc.mount(frame);
     DOM.eyebrow.textContent = chapterLabel(sc.ch);
     DOM.title.textContent = sc.title;

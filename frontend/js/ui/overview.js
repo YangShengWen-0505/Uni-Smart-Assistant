@@ -14,9 +14,6 @@
   var GE = window.GeneralEdCore;
   var PL = window.PlanningCore;
 
-  /** v1.29：下學期規劃建議選的學期（null 代表預設：第一個尚未規劃的學期） */
-  var adviceKey = null;
-
   /** 通識摘要（與通識領域卡片、畢業檢查、規劃建議共用） */
   function generalSummary() {
     var list = S.courses.map(function (c) {
@@ -118,34 +115,24 @@
   }
 
   /**
-   * v1.29：下學期規劃建議。學期預設為第一個尚未規劃的學期，可以改選；
+   * v1.29：下學期規劃建議。學期固定為第一個尚未規劃的學期（即「下一學期」），不提供手動改選；
    * 每學期建議上限優先用該學期的學分上限，沒有上限時由剩餘學分平均推算。
    */
   function renderAdvice(r, general) {
-    var sel = document.getElementById('advice-term');
     var box = document.getElementById('an-advice');
-    if (!sel || !box || !PL) return;
+    if (!box || !PL) return;
     var terms = r.terms || [];
-    var defaultIdx = -1;
-    terms.forEach(function (t, i) { if (defaultIdx === -1 && t.count === 0) defaultIdx = i; });
-    if (defaultIdx === -1) defaultIdx = terms.length - 1;
-    if (!adviceKey || !terms.some(function (t) { return t.key === adviceKey; })) {
-      adviceKey = terms[defaultIdx] ? terms[defaultIdx].key : null;
-    }
-    sel.textContent = '';
-    terms.forEach(function (t) {
-      sel.appendChild(el('option', { value: t.key, text: t.label + (t.count === 0 ? '（尚未規劃）' : '') }));
-    });
-    sel.value = adviceKey || '';
+    var idx = -1;
+    terms.forEach(function (t, i) { if (idx === -1 && t.count === 0) idx = i; });
+    if (idx === -1) idx = terms.length - 1;
     box.textContent = '';
-    if (!adviceKey) return;
-
-    var idx = terms.map(function (t) { return t.key; }).indexOf(adviceKey);
     var chosen = terms[idx];
+    if (!chosen) return;
+    var adviceKey = chosen.key;
     var limit = S.limitsMap()[adviceKey];
     var gradCredits = S.settings.gradCredits || null;
     var remainingTotal = gradCredits ? Math.max(0, gradCredits - r.total) : null;
-    // 從選定的學期起，還有幾個尚未規劃的學期（用來平均分配剩餘學分）
+    // 從下一學期起，還有幾個尚未規劃的學期（用來平均分配剩餘學分）
     var termsLeft = terms.slice(idx).filter(function (t) { return t.count === 0; }).length;
     var capacity = limit ? Number(limit)
       : (remainingTotal !== null && termsLeft > 0 ? Math.ceil(remainingTotal / termsLeft) : null);
@@ -159,7 +146,7 @@
       capacity: capacity
     });
 
-    var head = '規劃學期：' + chosen.label + '。';
+    var head = '規劃學期：下一學期（' + chosen.label + '）。';
     if (adv.capacity !== null) head += '建議這學期上限約 ' + adv.capacity + ' 學分' + (limit ? '（學期上限）' : '（剩餘學分平均）') + '。';
     if (adv.remainingTotal !== null) head += '總學分還差 ' + adv.remainingTotal + ' 學分。';
     box.appendChild(el('p', { className: 'msg', text: head }));
@@ -262,11 +249,6 @@
 
   function init() {
     document.getElementById('grad-form').addEventListener('submit', function (e) { e.preventDefault(); });
-    document.getElementById('advice-form').addEventListener('submit', function (e) { e.preventDefault(); });
-    document.getElementById('advice-term').addEventListener('change', function (e) {
-      adviceKey = e.target.value || null;
-      render();
-    });
 
     var gradInput = document.getElementById('an-grad');
     gradInput.addEventListener('input', function (e) {
